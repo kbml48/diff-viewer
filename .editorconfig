@@ -16,19 +16,16 @@ end_of_line = crlf
 [*.md]
 trim_trailing_whitespace = false
 
-# TypeScript / JavaScript / JSON / YAML: 2 spaces (Prettier defaults)
-[*.{ts,tsx,js,jsx,mjs,cjs,json,jsonc,yml,yaml}]
-indent_size = 2
-
-# MSBuild / XML
-[*.{csproj,props,targets,xml,slnx}]
-indent_size = 2
+# TypeScript, JavaScript, JSON, YAML, MSBuild and XML use the general rules above
+# (2 spaces, Prettier defaults).
 
 # C#
-# Severities are `warning`: the build treats warnings as errors (E3),
-# so every style violation below fails the build.
+# Rules marked `:warning` fail the build once E3 enables TreatWarningsAsErrors and
+# EnforceCodeStyleInBuild; `:suggestion` rules and formatting options are only
+# checked through IDE0055 and `dotnet format`.
 [*.cs]
 indent_size = 4
+# Editor hint only: Roslyn does not enforce it
 max_line_length = 120
 
 # Usings and namespaces
@@ -76,11 +73,13 @@ csharp_indent_switch_labels = true
 csharp_space_after_cast = false
 csharp_space_after_keywords_in_control_flow_statements = true
 
-# Naming: interfaces IPascalCase, types and non-field members PascalCase,
+# Naming: interfaces IPascalCase, types, members and non-private fields PascalCase,
 # private fields _camelCase, constants PascalCase, locals and parameters camelCase
 dotnet_naming_symbols.interfaces.applicable_kinds = interface
 dotnet_naming_symbols.types.applicable_kinds = class, struct, enum, delegate
 dotnet_naming_symbols.members.applicable_kinds = method, property, event, local_function
+dotnet_naming_symbols.non_private_fields.applicable_kinds = field
+dotnet_naming_symbols.non_private_fields.applicable_accessibilities = public, internal, protected, protected_internal, private_protected
 dotnet_naming_symbols.constants.applicable_kinds = field, local
 dotnet_naming_symbols.constants.required_modifiers = const
 dotnet_naming_symbols.private_fields.applicable_kinds = field
@@ -104,6 +103,9 @@ dotnet_naming_rule.types.severity = warning
 dotnet_naming_rule.members.symbols = members
 dotnet_naming_rule.members.style = pascal_case
 dotnet_naming_rule.members.severity = warning
+dotnet_naming_rule.non_private_fields.symbols = non_private_fields
+dotnet_naming_rule.non_private_fields.style = pascal_case
+dotnet_naming_rule.non_private_fields.severity = warning
 dotnet_naming_rule.constants.symbols = constants
 dotnet_naming_rule.constants.style = pascal_case
 dotnet_naming_rule.constants.severity = warning
