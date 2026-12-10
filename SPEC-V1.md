@@ -192,6 +192,7 @@ mélange de natures de changement. En 🟠/🔴 : suggestion de découpage (par 
 
 | Constat | Effet sur `check` |
 |---|---|
+| Configuration `.diffview.yml` de la base invalide (dont étape encore `TODO`) | ❌ échec |
 | Contrat non respecté (rapport absent, périmé, invalide ou incomplet) | ❌ échec |
 | Volume 🔴 | ❌ échec |
 | Avertissement de lisibilité | ❌ échec |
@@ -229,7 +230,10 @@ mélange de natures de changement. En 🟠/🔴 : suggestion de découpage (par 
 
 ## `diffview init`
 
-- Crée `.diffview.yml` (modèle : `templates/diffview.yml`) s'il n'existe pas.
+- Crée `.diffview.yml` (modèle : `templates/diffview.yml`) s'il n'existe pas. diffview ne connaît pas
+  le langage du dépôt : chaque étape y vaut `TODO`. Tant qu'une étape vaut `TODO`, la configuration est
+  invalide et `check` échoue (ex. `.diffview.yml: step 'build' is not configured`) ; l'humain renseigne
+  la vraie commande ou `skip` + raison. Rien de faux ne passe en silence.
 - Écrit le contrat complet (modèle : `templates/agents-contract.md`) dans **`AGENTS.md`**, entre les balises
   `<!-- diffview:contract:begin -->` / `<!-- diffview:contract:end -->` : crée le fichier si besoin,
   remplace la section si elle existe déjà, ne touche jamais au reste du fichier.

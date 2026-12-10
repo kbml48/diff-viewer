@@ -7,14 +7,25 @@ version: 1
 # A command passes when its exit code is 0.
 # `code-review` has no command: it is performed by a sub-agent (see AGENTS.md).
 #
-# Example for a .NET project:
+# Replace every TODO: `diffview check` fails while a step is still TODO.
 steps:
-  format: dotnet format --verify-no-changes
-  build: dotnet build -warnaserror
-  static-analysis: dotnet build -warnaserror -p:EnforceCodeStyleInBuild=true
-  test: dotnet test
-  # NuGet audit runs during restore; turning its warnings into errors makes the step fail on known vulnerabilities.
-  security-scan: dotnet restore --force-evaluate -p:NuGetAudit=true -p:NuGetAuditMode=all "-warnaserror:NU1901;NU1902;NU1903;NU1904"
-  # Example of a step that does not apply:
-  # build:
-  #   skip: "Python project, nothing to compile"
+  format: TODO
+  build: TODO
+  static-analysis: TODO
+  test: TODO
+  security-scan: TODO
+
+# Example for a .NET project:
+#
+# steps:
+#   format: dotnet format --verify-no-changes
+#   build: dotnet build -warnaserror
+#   static-analysis: dotnet build -warnaserror -p:EnforceCodeStyleInBuild=true
+#   test: dotnet test
+#   # NuGet audit runs during restore; turning its warnings into errors makes the step fail on known vulnerabilities.
+#   security-scan: dotnet restore --force-evaluate -p:NuGetAudit=true -p:NuGetAuditMode=all "-warnaserror:NU1901;NU1902;NU1903;NU1904"
+#
+# Example of a step that does not apply:
+#
+#   build:
+#     skip: "Python project, nothing to compile"
