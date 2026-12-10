@@ -19,7 +19,7 @@
 | Étapes de qualité | **Hors du domaine de diffview** : exécutées en amont par l'agent. diffview **publie le contrat** et vérifie seulement sa **présence** (rapport d'exécution) |
 | Fichiers à signaler | **Listes standard diffview, non configurables** : fichiers de contrôle (avertissement fort) et points critiques |
 | Configuration du dépôt | `.diffview.yml` : commande de chaque étape du contrat, ou `skip` + raison |
-| Volume de revue | 🟢 ≤ 200, 🟠 ≤ 400, 🔴 > 400 lignes modifiées (brutes) |
+| Volume de revue | 🟢 ≤ 200, 🟠 ≤ 400, 🔴 > 400 lignes modifiées (brutes, lockfiles exclus) |
 | LLM | Aucun dans diffview |
 | Exigence d'entrée | Le code qui arrive dans diffview doit être le plus production-ready possible |
 | Réseau | Serveur lié **uniquement à 127.0.0.1** ; usage distant via tunnel SSH (`ssh -L`) |
@@ -169,7 +169,15 @@ Avertissement **fort**, affiché en tout premier ; n'échoue pas `check` :
 
 ## Volume de revue
 
-Lignes ajoutées + supprimées, **brutes** (pas d'exclusion du code généré ni des lockfiles en V1 ; renommages purs non comptés, nativement détectés par Git).
+Lignes ajoutées + supprimées, **brutes** (renommages purs non comptés, nativement détectés par Git),
+**à l'exception des lockfiles** : ce sont des fichiers générés par les gestionnaires de dépendances, sans lien
+avec le domaine, qui ne se relisent pas ligne à ligne.
+
+- Lockfiles exclus du volume — liste standard diffview, non configurable : `package-lock.json`,
+  `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock`, `bun.lock`, `packages.lock.json`, `Cargo.lock`,
+  `poetry.lock`, `uv.lock`, `Pipfile.lock`, `go.sum`, `composer.lock`, `Gemfile.lock`.
+- Ils restent **signalés comme points critiques** (dépendances) : visibles pour l'humain, sans peser sur le verdict.
+- Pas d'autre exclusion en V1 (code généré, tests : voir « Hors périmètre »).
 
 | Verdict | Seuil |
 |---|---|
@@ -184,6 +192,7 @@ mélange de natures de changement. En 🟠/🔴 : suggestion de découpage (par 
 
 | Constat | Effet sur `check` |
 |---|---|
+| Configuration `.diffview.yml` de la base invalide (dont étape encore `TODO`) | ❌ échec |
 | Contrat non respecté (rapport absent, périmé, invalide ou incomplet) | ❌ échec |
 | Volume 🔴 | ❌ échec |
 | Avertissement de lisibilité | ❌ échec |
@@ -221,7 +230,10 @@ mélange de natures de changement. En 🟠/🔴 : suggestion de découpage (par 
 
 ## `diffview init`
 
-- Crée `.diffview.yml` (modèle : `templates/diffview.yml`) s'il n'existe pas.
+- Crée `.diffview.yml` (modèle : `templates/diffview.yml`) s'il n'existe pas. diffview ne connaît pas
+  le langage du dépôt : chaque étape y vaut `TODO`. Tant qu'une étape vaut `TODO`, la configuration est
+  invalide et `check` échoue (ex. `.diffview.yml: step 'build' is not configured`) ; l'humain renseigne
+  la vraie commande ou `skip` + raison. Rien de faux ne passe en silence.
 - Écrit le contrat complet (modèle : `templates/agents-contract.md`) dans **`AGENTS.md`**, entre les balises
   `<!-- diffview:contract:begin -->` / `<!-- diffview:contract:end -->` : crée le fichier si besoin,
   remplace la section si elle existe déjà, ne touche jamais au reste du fichier.
