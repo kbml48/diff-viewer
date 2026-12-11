@@ -23,7 +23,7 @@ public class ProgramTests
 
         var exitCode = Program.Run(["--unknown"], output, error);
 
-        Assert.Equal(2, exitCode);
+        Assert.Equal(3, exitCode);
         Assert.Empty(output.ToString());
         Assert.Contains("Usage: diffview", error.ToString(), StringComparison.Ordinal);
     }
