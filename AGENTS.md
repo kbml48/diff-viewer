@@ -57,7 +57,7 @@ The contract section below is a verbatim copy of `templates/agents-contract.md`:
 
 `scripts/check <step>` is the single entry point for the contract steps: `format`, `build`,
 `static-analysis`, `test`, `security-scan`, or `all` (every step, in the contract order).
-`.diffview.yml` calls it, and the Git hooks (E6) and the CI (E7) will too, so a step behaves the same everywhere.
+`.diffview.yml`, the Git hooks and the CI call it, so a step behaves the same everywhere.
 Each step runs the .NET part, then `web/` (`security-scan` ends with a repository-wide gitleaks scan),
 and stops at the first failure (non-zero exit code).
 
@@ -67,6 +67,15 @@ and stops at the first failure (non-zero exit code).
 - `web/node_modules` is installed with `npm ci` when it is missing or older than `web/package-lock.json`.
 - `security-scan` runs NuGetAudit (vulnerabilities are errors), `npm audit --audit-level=high`
   and gitleaks on the whole Git history.
+
+### Git hooks
+
+Install them once per clone with `scripts/install-hooks` (sets `core.hooksPath` to `.githooks/`).
+They give feedback in seconds, before the CI; they do not replace the contract steps.
+
+- `pre-commit`: `scripts/check format <staged files>` (working-tree content of the staged files),
+  then gitleaks on the staged changes.
+- `commit-msg`: `scripts/check-commit-msg`, the commit convention also checked by the CI (merge commits excepted).
 
 ### Until diffview is available
 

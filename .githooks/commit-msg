@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Rejects a commit whose message does not follow the commit convention of SPEC-V1.md, with the
+# same script as the CI (scripts/check-commit-msg). Provisional: diffview's own readability checks
+# will replace it. Installed by scripts/install-hooks; bypass once with `git commit --no-verify`.
+set -euo pipefail
+
+# SPEC-V1.md excludes merge commits from the convention.
+if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+  exit 0
+fi
+
+# Git calls the hook before cleaning the message up: drop the diff that `git commit --verbose`
+# appends below the scissors line, then the comment lines, as Git's default cleanup does.
+message=$(mktemp)
+trap 'rm -f "$message"' EXIT
+sed '/^# -\{24\} >8 -\{24\}$/,$d' "$1" | git stripspace --strip-comments >"$message"
+
+if ! "$(git rev-parse --show-toplevel)/scripts/check-commit-msg" "$message"; then
+  echo "hint: the message is kept in $1" >&2
+  exit 1
+fi

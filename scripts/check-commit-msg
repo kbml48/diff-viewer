@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Checks a commit message against the commit convention of SPEC-V1.md (title format, allowed types,
 # summary of at least 3 words, body present). The CI runs it on every commit of a pull request and
-# on the pull request title, which becomes the squash commit title; the commit-msg hook (E6) is
-# meant to call it too, so the rules live in one place. Provisional: diffview's own readability
+# on the pull request title, which becomes the squash commit title; the commit-msg hook
+# (.githooks/commit-msg) calls it too, so the rules live in one place. Provisional: diffview's own readability
 # checks will replace it.
 #
 # Usage: scripts/check-commit-msg <message-file>   full message (title and body)
