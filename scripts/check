@@ -61,15 +61,18 @@ step_test() {
 }
 
 step_security_scan() {
-  # --force re-resolves every package so NuGetAudit runs even when restore is up to date;
-  # Directory.Build.props turns its warnings (NU1901-NU1904) into errors.
-  run dotnet restore "$solution" --force
-  ensure_web_dependencies
-  web npm audit --audit-level=high
+  # Checked first so a missing tool fails before the slow restore and audit commands.
   if ! command -v gitleaks >/dev/null; then
     echo 'error: gitleaks is required: https://github.com/gitleaks/gitleaks#installing' >&2
     exit 1
   fi
+  # --force re-resolves every package so NuGetAudit runs even when restore is up to date;
+  # Directory.Build.props turns its warnings (NU1901-NU1904) into errors.
+  run dotnet restore "$solution" --force
+  ensure_web_dependencies
+  # Threshold set by issue #9 (stricter than NuGet's "low"): almost every web dependency is
+  # dev-only tooling (ESLint, Vite, Vitest) that never ships in the diffview binary.
+  web npm audit --audit-level=high
   # Scans the whole Git history: a secret removed by a later commit is still leaked.
   run gitleaks git --no-banner --redact --verbose .
 }
