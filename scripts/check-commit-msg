@@ -47,6 +47,10 @@ if [[ $# -eq 2 && $1 == --title ]]; then
 elif [[ $# -eq 1 && $1 != -* ]]; then
   message=$(<"$1")
   check_title "${message%%$'\n'*}"
+  # Git joins every line before the first blank line into the title shown by `git log --oneline`.
+  if [[ $message == *$'\n'* && ${message#*$'\n'} != $'\n'* && -n ${message#*$'\n'} ]]; then
+    errors+=('title must be a single line followed by a blank line')
+  fi
   has_body "$message" || errors+=('body is missing: explain why the change is made, not only trailers')
 else
   usage
