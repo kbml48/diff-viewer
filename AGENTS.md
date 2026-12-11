@@ -57,12 +57,12 @@ The contract section below is a verbatim copy of `templates/agents-contract.md`:
 
 `scripts/check <step>` is the single entry point for the contract steps: `format`, `build`,
 `static-analysis`, `test`, `security-scan`, or `all` (every step, in the contract order).
-`.diffview.yml`, the Git hooks and the CI all call it, so a step behaves the same everywhere.
+`.diffview.yml` calls it, and the Git hooks (E6) and the CI (E7) will too, so a step behaves the same everywhere.
 Each step runs the .NET part, then `web/` (`security-scan` ends with a repository-wide gitleaks scan),
 and stops at the first failure (non-zero exit code).
 
 - Requirements: the .NET SDK pinned by `global.json`, Node 24 with npm, and
-  [gitleaks](https://github.com/gitleaks/gitleaks#installing) on the `PATH` (`security-scan`).
+  [gitleaks](https://github.com/gitleaks/gitleaks#installing) ≥ 8.19 on the `PATH` (`security-scan`).
   `security-scan` needs network access (NuGet and npm vulnerability databases).
 - `web/node_modules` is installed with `npm ci` when it is missing or older than `web/package-lock.json`.
 - `security-scan` runs NuGetAudit (vulnerabilities are errors), `npm audit --audit-level=high`

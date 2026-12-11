@@ -4,7 +4,7 @@
 version: 1
 
 # Command for each contract step. A command passes when its exit code is 0.
-# Every step goes through scripts/check, the single entry point shared with the Git hooks and the CI.
+# Every step goes through scripts/check, the single entry point that the Git hooks and the CI will share.
 # `code-review` has no command: it is performed by a sub-agent (see AGENTS.md).
 steps:
   format: scripts/check format

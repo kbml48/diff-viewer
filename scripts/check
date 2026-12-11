@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Single entry point for the diffview contract steps: .diffview.yml, the Git hooks and the CI
-# all call this script, so a step behaves the same for an agent, a developer and the CI.
+# Single entry point for the diffview contract steps: .diffview.yml calls this script, and the Git
+# hooks (E6) and the CI (E7) will too, so a step behaves the same for an agent, a developer and the CI.
 #
 # Usage: scripts/check <format|build|static-analysis|test|security-scan|all>
 #
 # Each step runs the .NET part, then web/, and stops at the first failure (non-zero exit code).
 # `all` runs every step in the contract order.
-# Requirements: the .NET SDK pinned by global.json, Node 24 with npm, and gitleaks (security-scan).
+# Requirements: the .NET SDK pinned by global.json, Node 24 with npm, and gitleaks >= 8.19
+# (security-scan; older versions lack the `gitleaks git` subcommand).
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
@@ -63,15 +64,16 @@ step_test() {
 step_security_scan() {
   # Checked first so a missing tool fails before the slow restore and audit commands.
   if ! command -v gitleaks >/dev/null; then
-    echo 'error: gitleaks is required: https://github.com/gitleaks/gitleaks#installing' >&2
+    echo 'error: gitleaks >= 8.19 is required: https://github.com/gitleaks/gitleaks#installing' >&2
     exit 1
   fi
   # --force re-resolves every package so NuGetAudit runs even when restore is up to date;
   # Directory.Build.props turns its warnings (NU1901-NU1904) into errors.
   run dotnet restore "$solution" --force
   ensure_web_dependencies
-  # Threshold set by issue #9 (stricter than NuGet's "low"): almost every web dependency is
-  # dev-only tooling (ESLint, Vite, Vitest) that never ships in the diffview binary.
+  # Threshold set by issue #9, looser than NuGet's "low" (only high and critical fail):
+  # almost every web dependency is dev-only tooling (ESLint, Vite, Vitest) that never ships
+  # in the diffview binary.
   web npm audit --audit-level=high
   # Scans the whole Git history: a secret removed by a later commit is still leaked.
   run gitleaks git --no-banner --redact --verbose .
