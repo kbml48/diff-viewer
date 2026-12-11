@@ -70,7 +70,8 @@ jobs:
           echo "$SHA256  $ASSET" | sha256sum --check --strict
           mkdir gitleaks
           case "$ASSET" in
-            *.zip) unzip -q "$ASSET" -d gitleaks ;;
+            # Windows ships bsdtar, which reads zip archives; unzip comes and goes with runner images.
+            *.zip) "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -xf "$ASSET" -C gitleaks ;;
             *) tar -xzf "$ASSET" -C gitleaks ;;
           esac
           echo "$RUNNER_TEMP/gitleaks" >>"$GITHUB_PATH"
