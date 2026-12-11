@@ -58,7 +58,7 @@ format_files() {
     esac
   done
   if ((${#dotnet_files[@]} > 0)); then
-    run dotnet format "$solution" --verify-no-changes --include "${dotnet_files[@]}"
+    run dotnet format "$solution" --verify-no-changes --include -- "${dotnet_files[@]}"
   fi
   if ((${#web_files[@]} > 0)); then
     ensure_web_dependencies

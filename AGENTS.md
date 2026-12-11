@@ -75,7 +75,8 @@ They give feedback in seconds, before the CI; they do not replace the contract s
 
 - `pre-commit`: `scripts/check format <staged files>` (working-tree content of the staged files),
   then gitleaks on the staged changes.
-- `commit-msg`: `scripts/check-commit-msg`, the commit convention also checked by the CI (merge commits excepted).
+- `commit-msg`: `scripts/check-commit-msg`, the commit convention also checked by the CI
+  (merge and `fixup!`/`squash!`/`amend!` commits excepted; the CI rejects the latter).
 
 ### Until diffview is available
 

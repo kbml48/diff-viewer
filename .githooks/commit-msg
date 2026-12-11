@@ -11,9 +11,21 @@ fi
 
 # Git calls the hook before cleaning the message up: drop the diff that `git commit --verbose`
 # appends below the scissors line, then the comment lines, as Git's default cleanup does.
+comment_char=$(git config core.commentChar || true)
+[[ ${#comment_char} -eq 1 ]] || comment_char='#' # unset or "auto"
 message=$(mktemp)
 trap 'rm -f "$message"' EXIT
-sed '/^# -\{24\} >8 -\{24\}$/,$d' "$1" | git stripspace --strip-comments >"$message"
+awk -v scissors="$comment_char ------------------------ >8 ------------------------" \
+  '$0 == scissors { exit } { print }' "$1" | git stripspace --strip-comments >"$message"
+
+# An empty message aborts the commit: let Git report it rather than convention errors.
+[[ -s $message ]] || exit 0
+
+# fixup!/squash!/amend! commits are folded by `git rebase --autosquash` before the push;
+# the CI still rejects any that reach a pull request.
+if [[ $(head -n 1 "$message") =~ ^(fixup|squash|amend)!\  ]]; then
+  exit 0
+fi
 
 if ! "$(git rev-parse --show-toplevel)/scripts/check-commit-msg" "$message"; then
   echo "hint: the message is kept in $1" >&2
