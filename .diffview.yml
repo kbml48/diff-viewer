@@ -1,0 +1,14 @@
+# diffview configuration (format: templates/diffview.yml).
+# Read from the base branch: a change made in a working branch
+# only takes effect once merged.
+version: 1
+
+# Command for each contract step. A command passes when its exit code is 0.
+# Every step goes through scripts/check, the single entry point shared with the Git hooks and the CI.
+# `code-review` has no command: it is performed by a sub-agent (see AGENTS.md).
+steps:
+  format: scripts/check format
+  build: scripts/check build
+  static-analysis: scripts/check static-analysis
+  test: scripts/check test
+  security-scan: scripts/check security-scan
