@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Single entry point for the diffview contract steps: .diffview.yml, the Git hooks and the CI
+# all call this script, so a step behaves the same for an agent, a developer and the CI.
+#
+# Usage: scripts/check <format|build|static-analysis|test|security-scan|all>
+#
+# Each step runs the .NET part, then web/, and stops at the first failure (non-zero exit code).
+# `all` runs every step in the contract order.
+# Requirements: the .NET SDK pinned by global.json, Node 24 with npm, and gitleaks (security-scan).
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+readonly solution=diffview.slnx
+readonly steps=(format build static-analysis test security-scan)
+
+# Prints the command before running it, so a failure in the log points to the exact command.
+run() {
+  printf '\n==> %s\n' "$*" >&2
+  "$@"
+}
+
+web() {
+  (cd web && run "$@")
+}
+
+# npm ci wipes node_modules, so it only runs when the installed tree is missing or older than
+# the lockfile (npm writes node_modules/.package-lock.json at the end of every install).
+ensure_web_dependencies() {
+  if [[ ! -f web/node_modules/.package-lock.json ||
+    web/package-lock.json -nt web/node_modules/.package-lock.json ]]; then
+    web npm ci
+  fi
+}
+
+step_format() {
+  run dotnet format "$solution" --verify-no-changes
+  ensure_web_dependencies
+  web npm run format:check
+}
+
+step_build() {
+  # Directory.Build.props turns every compiler, analyzer and code style warning into an error.
+  run dotnet build "$solution"
+  ensure_web_dependencies
+  web npm run build
+}
+
+step_static_analysis() {
+  # .NET analyzers and code style rules run inside the compiler: --no-incremental forces a full
+  # compilation so that an up-to-date build cannot skip them.
+  run dotnet build "$solution" --no-incremental
+  ensure_web_dependencies
+  web npm run lint
+}
+
+step_test() {
+  run dotnet test --solution "$solution"
+  ensure_web_dependencies
+  web npm test
+}
+
+step_security_scan() {
+  # --force re-resolves every package so NuGetAudit runs even when restore is up to date;
+  # Directory.Build.props turns its warnings (NU1901-NU1904) into errors.
+  run dotnet restore "$solution" --force
+  ensure_web_dependencies
+  web npm audit --audit-level=high
+  if ! command -v gitleaks >/dev/null; then
+    echo 'error: gitleaks is required: https://github.com/gitleaks/gitleaks#installing' >&2
+    exit 1
+  fi
+  # Scans the whole Git history: a secret removed by a later commit is still leaked.
+  run gitleaks git --no-banner --redact --verbose .
+}
+
+run_step() {
+  case "$1" in
+    format) step_format ;;
+    build) step_build ;;
+    static-analysis) step_static_analysis ;;
+    test) step_test ;;
+    security-scan) step_security_scan ;;
+    *) usage ;;
+  esac
+}
+
+usage() {
+  echo 'usage: scripts/check <format|build|static-analysis|test|security-scan|all>' >&2
+  exit 2
+}
+
+[[ $# -eq 1 ]] || usage
+
+if [[ "$1" == all ]]; then
+  for step in "${steps[@]}"; do
+    run_step "$step"
+  done
+else
+  run_step "$1"
+fi
