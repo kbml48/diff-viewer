@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Rejects a commit whose message does not follow the commit convention of SPEC-V1.md, with the
+# same script as the CI (scripts/check-commit-msg). Provisional: diffview's own readability checks
+# will replace it. Installed by scripts/install-hooks; bypass once with `git commit --no-verify`.
+set -euo pipefail
+
+# SPEC-V1.md excludes merge commits from the convention.
+if git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+  exit 0
+fi
+
+# Git calls the hook before cleaning the message up: drop the diff that `git commit --verbose`
+# appends below the scissors line, then the comment lines, as Git's default cleanup does.
+comment_char=$(git config core.commentChar || true)
+[[ ${#comment_char} -eq 1 ]] || comment_char='#' # unset or "auto"
+message=$(mktemp)
+trap 'rm -f "$message"' EXIT
+awk -v scissors="$comment_char ------------------------ >8 ------------------------" \
+  '$0 == scissors { exit } { print }' "$1" | git stripspace --strip-comments >"$message"
+
+# An empty message aborts the commit: let Git report it rather than convention errors.
+[[ -s $message ]] || exit 0
+
+# fixup!/squash!/amend! commits are folded by `git rebase --autosquash` before the push;
+# the CI still rejects any that reach a pull request.
+if [[ $(head -n 1 "$message") =~ ^(fixup|squash|amend)!\  ]]; then
+  exit 0
+fi
+
+if ! "$(git rev-parse --show-toplevel)/scripts/check-commit-msg" "$message"; then
+  echo "hint: the message is kept in $1" >&2
+  exit 1
+fi

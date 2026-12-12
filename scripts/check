@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Single entry point for the diffview contract steps: .diffview.yml calls this script, and the Git
-# hooks (E6) and the CI (E7) will too, so a step behaves the same for an agent, a developer and the CI.
+# Single entry point for the diffview contract steps: .diffview.yml, the Git hooks (.githooks/) and
+# the CI call this script, so a step behaves the same for an agent, a developer and the CI.
 #
 # Usage: scripts/check <format|build|static-analysis|test|security-scan|all>
+#        scripts/check format <file>...   only the given files, as they are in the working tree
+#                                         (used by the pre-commit hook)
 #
 # Each step runs the .NET part, then web/, and stops at the first failure (non-zero exit code).
 # `all` runs every step in the contract order.
@@ -35,9 +37,34 @@ ensure_web_dependencies() {
 }
 
 step_format() {
+  if (($# > 0)); then
+    format_files "$@"
+    return
+  fi
   run dotnet format "$solution" --verify-no-changes
   ensure_web_dependencies
   web npm run format:check
+}
+
+# Checks only the given files (the pre-commit hook passes the staged ones), with the same
+# tools and scope as the full check. Each tool is skipped when no file concerns it: loading
+# the solution alone costs dotnet format several seconds.
+format_files() {
+  local file dotnet_files=() web_files=()
+  for file in "$@"; do
+    case "$file" in
+      *.cs) dotnet_files+=("$file") ;;
+      web/*) web_files+=("${file#web/}") ;;
+    esac
+  done
+  if ((${#dotnet_files[@]} > 0)); then
+    run dotnet format "$solution" --verify-no-changes --include -- "${dotnet_files[@]}"
+  fi
+  if ((${#web_files[@]} > 0)); then
+    ensure_web_dependencies
+    # --ignore-unknown: a staged file prettier cannot parse (an image...) is not an error.
+    web npx --no-install prettier --check --ignore-unknown -- "${web_files[@]}"
+  fi
 }
 
 step_build() {
@@ -81,7 +108,7 @@ step_security_scan() {
 
 run_step() {
   case "$1" in
-    format) step_format ;;
+    format) step_format "${@:2}" ;;
     build) step_build ;;
     static-analysis) step_static_analysis ;;
     test) step_test ;;
@@ -92,15 +119,16 @@ run_step() {
 
 usage() {
   echo 'usage: scripts/check <format|build|static-analysis|test|security-scan|all>' >&2
+  echo '       scripts/check format <file>...' >&2
   exit 2
 }
 
-[[ $# -eq 1 ]] || usage
+[[ $# -eq 1 || ($# -gt 1 && $1 == format) ]] || usage
 
 if [[ "$1" == all ]]; then
   for step in "${steps[@]}"; do
     run_step "$step"
   done
 else
-  run_step "$1"
+  run_step "$@"
 fi
