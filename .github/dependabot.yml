@@ -34,6 +34,11 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # The major version of @types/node follows the Node version in web/.nvmrc, so that the types
+      # do not accept APIs missing at runtime: it changes together with Node, never on its own.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: build
       prefix-development: build
