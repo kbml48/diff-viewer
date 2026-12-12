@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Installs the repository Git hooks (.githooks/) by pointing core.hooksPath at them: the hooks stay
+# versioned, so an update is picked up without reinstalling. Undo with `git config --unset core.hooksPath`.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+git config core.hooksPath .githooks
+echo 'Git hooks installed from .githooks/ (commit-msg, pre-commit).'
