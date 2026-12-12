@@ -1,0 +1,54 @@
+# Weekly version updates (issue #12). Security updates are enabled in the repository settings and
+# are not subject to the schedule, the groups or the cooldown below.
+#
+# - Minor and patch updates are grouped into one pull request per ecosystem; major updates keep
+#   their own pull request, since they are the ones likely to need code changes.
+# - Commit messages follow the commit convention checked by the CI (scripts/check-commit-msg):
+#   `build(deps): bump …` or `build(deps-dev): bump …`; Dependabot always writes a body.
+# - The cooldown leaves a new release a few days to be yanked if it turns out to be compromised
+#   or broken, before Dependabot proposes it.
+version: 2
+
+updates:
+  - package-ecosystem: nuget
+    # Directory.Packages.props (central package management) and the packages.lock.json files.
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      nuget-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      prefix-development: build
+      include: scope
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      prefix-development: build
+      include: scope
+
+  - package-ecosystem: github-actions
+    # Actions are pinned by commit SHA with the version in a comment; Dependabot updates both.
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: build
+      include: scope
