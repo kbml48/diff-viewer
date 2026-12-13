@@ -89,7 +89,8 @@ They give feedback in seconds, before the CI; they do not replace the contract s
 - `reviewer`: read-only sub-agent for the `code-review` step (file reads, `git log`, `git diff`);
   it only receives the base branch.
 - Permissions: `git push --force` and pushes to `main` are denied, so is `rm -rf`;
-  editing a control file asks for confirmation.
+  editing a control file asks for confirmation. Shell rules match the command text, so they are
+  best effort (a bare `git push` while on `main` is not caught): the protection of `main` stays the barrier.
 
 ### Until diffview is available
 

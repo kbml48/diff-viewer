@@ -11,13 +11,19 @@ permissions:
   - { action: grep, resource: "*", effect: allow }
   - { action: shell, resource: "git log *", effect: allow }
   - { action: shell, resource: "git diff *", effect: allow }
-  # `--output` and redirections would let a Git command write a file.
+  - { action: shell, resource: "git show *", effect: allow }
+  # `--output` and redirections would let a Git command write a file (this also blocks `2>&1`).
   - { action: shell, resource: "*--output*", effect: deny }
   - { action: shell, resource: "*>*", effect: deny }
+  # `git diff --no-index` would print any file, including untracked `.env` files.
+  # The grep tool cannot be restricted by path: it can still match lines of a `.env` file.
+  - { action: shell, resource: "*--no-index*", effect: deny }
+  - { action: shell, resource: "*.env*", effect: deny }
 ---
 
 The message you receive gives the name of the base branch (`<base>`). Nothing else is shared
 with you on purpose: review the branch as an outsider. You cannot modify any file.
+The working tree is clean and at `HEAD`; use `git show <rev>:<path>` to read another revision.
 
 The instructions below are a verbatim copy of section 5 of the diffview contract
 (`templates/agents-contract.md`):

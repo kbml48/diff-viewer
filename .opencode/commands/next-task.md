@@ -7,16 +7,18 @@ Choose the next issue to work on and prepare its branch, following the session c
 
 1. Stop and say so if the working tree is not clean. Otherwise switch to `main` and update it
    (`git switch main && git pull --ff-only`).
-2. The current milestone is the open milestone with the earliest due date, or the lowest number
-   when none has a due date: `gh api 'repos/{owner}/{repo}/milestones?state=open'`.
+2. The current milestone is the open milestone with the earliest due date; milestones without a
+   due date come after, by lowest number:
+   `gh api --paginate 'repos/{owner}/{repo}/milestones?state=open&per_page=100'`.
 3. List its candidates: open issues labelled `spec: prêt`
-   (`gh issue list --milestone "<title>" --label "spec: prêt" --state open --json number,title,body`).
-   If an issue was requested, it is the only candidate, whatever its milestone.
+   (`gh issue list --milestone "<title>" --label "spec: prêt" --state open --limit 200 --json number,title,body`).
+   If an issue was requested, it is the only candidate, whatever its milestone, but it must still
+   be open and labelled `spec: prêt`.
 4. Read the `## Dépendances` section of each candidate. A dependency is written `#<number>` or as
-   a milestone code such as `E5`, which designates the issue whose title starts with `[E5]`.
+   a task code such as `E5`, which designates the issue whose title starts with `[E5]`.
    A candidate is eligible only when every dependency is closed (`gh issue view <n> --json state`).
    When a dependency cannot be resolved, the candidate is not eligible.
-5. Propose the eligible issue with the smallest milestone code (or issue number). List the other
+5. Propose the eligible issue with the smallest task code (or issue number). List the other
    candidates with the dependencies that block them. Ask the user to confirm before going on.
    If no candidate is eligible, explain why and stop.
 6. Create the branch `<type>/<number>-<slug>` from `main`: `<type>` is the commit type that fits the

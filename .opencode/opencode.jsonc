@@ -3,6 +3,7 @@
   // Guard rails for every agent of this repository. The last matching rule wins.
   // Shell patterns match the command text: they are best effort, the GitHub protection of
   // `main` (no force-push, PR required) remains the real barrier.
+  // Path resources are relative to the repository root, and `*` also matches `/`.
   "permissions": [
     // Never rewrite published history.
     { "action": "shell", "resource": "git push *--force*", "effect": "deny" },
