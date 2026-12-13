@@ -78,6 +78,20 @@ They give feedback in seconds, before the CI; they do not replace the contract s
 - `commit-msg`: `scripts/check-commit-msg`, the commit convention also checked by the CI
   (merge and `fixup!`/`squash!`/`amend!` commits excepted; the CI rejects the latter).
 
+### opencode commands
+
+`.opencode/` reduces a session to two commands:
+
+- `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose
+  dependencies are closed, asks for confirmation and creates its branch.
+- `/finish`: runs `scripts/check all`, the `reviewer` sub-agent, loops until everything is OK, writes the
+  execution report and opens the PR with `Closes #<issue number>`.
+- `reviewer`: read-only sub-agent for the `code-review` step (file reads, `git log`, `git diff`);
+  it only receives the base branch.
+- Permissions: `git push --force` and pushes to `main` are denied, so is `rm -rf`;
+  editing a control file asks for confirmation. Shell rules match the command text, so they are
+  best effort (a bare `git push` while on `main` is not caught): the protection of `main` stays the barrier.
+
 ### Until diffview is available
 
 diffview is being built: `diffview report` and `diffview check` do not exist yet.

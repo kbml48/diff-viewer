@@ -1,0 +1,44 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Guard rails for every agent of this repository. The last matching rule wins.
+  // Shell patterns match the command text: they are best effort, the GitHub protection of
+  // `main` (no force-push, PR required) remains the real barrier.
+  // Path resources are relative to the repository root, and `*` also matches `/`.
+  "permissions": [
+    // Never rewrite published history.
+    { "action": "shell", "resource": "git push *--force*", "effect": "deny" },
+    { "action": "shell", "resource": "git push *-f", "effect": "deny" },
+    { "action": "shell", "resource": "git push *-f *", "effect": "deny" },
+    { "action": "shell", "resource": "git push *+*", "effect": "deny" },
+    // Never push to main: every change goes through a pull request.
+    // A bare `git push` while on main cannot be recognised from its text.
+    { "action": "shell", "resource": "git push * main", "effect": "deny" },
+    { "action": "shell", "resource": "git push * main *", "effect": "deny" },
+    { "action": "shell", "resource": "git push *:main", "effect": "deny" },
+    { "action": "shell", "resource": "git push *:main *", "effect": "deny" },
+    { "action": "shell", "resource": "git push *refs/heads/main*", "effect": "deny" },
+    // No recursive forced deletion.
+    { "action": "shell", "resource": "rm *-rf*", "effect": "deny" },
+    { "action": "shell", "resource": "rm *-fr*", "effect": "deny" },
+    { "action": "shell", "resource": "rm *-Rf*", "effect": "deny" },
+    { "action": "shell", "resource": "rm *-fR*", "effect": "deny" },
+    { "action": "shell", "resource": "rm *-r -f*", "effect": "deny" },
+    { "action": "shell", "resource": "rm *-f -r*", "effect": "deny" },
+    { "action": "shell", "resource": "rm *--recursive --force*", "effect": "deny" },
+    { "action": "shell", "resource": "rm *--force --recursive*", "effect": "deny" },
+    // Control files of the diffview contract (AGENTS.md, section 3): ask before any change.
+    { "action": "edit", "resource": ".diffview.yml", "effect": "ask" },
+    { "action": "edit", "resource": "AGENTS.md", "effect": "ask" },
+    { "action": "edit", "resource": "CLAUDE.md", "effect": "ask" },
+    { "action": "edit", "resource": ".opencode/*", "effect": "ask" },
+    { "action": "edit", "resource": ".claude/*", "effect": "ask" },
+    { "action": "edit", "resource": ".github/workflows/*", "effect": "ask" },
+    { "action": "edit", "resource": ".gitlab-ci.yml", "effect": "ask" },
+    { "action": "edit", "resource": ".githooks/*", "effect": "ask" },
+    { "action": "edit", "resource": ".husky/*", "effect": "ask" },
+    { "action": "edit", "resource": ".env*", "effect": "ask" },
+    { "action": "edit", "resource": "*/.env*", "effect": "ask" },
+    { "action": "edit", "resource": "*.pem", "effect": "ask" },
+    { "action": "edit", "resource": "*.key", "effect": "ask" },
+  ],
+}
