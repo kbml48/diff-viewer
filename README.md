@@ -10,12 +10,7 @@ A local tool (CLI + web view) to understand and verify code produced by AI agent
 
 ## Contributing
 
-After cloning, install the Git hooks (commit message convention, formatting and secret scan
-of staged files):
-
-```sh
-scripts/install-hooks
-```
+Prerequisites, environment checks and Git hooks: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
