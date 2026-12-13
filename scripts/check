@@ -8,8 +8,7 @@
 #
 # Each step runs the .NET part, then web/, and stops at the first failure (non-zero exit code).
 # `all` runs every step in the contract order.
-# Requirements: the .NET SDK pinned by global.json, Node 26 with npm, and gitleaks >= 8.19
-# (security-scan; older versions lack the `gitleaks git` subcommand).
+# Requirements: see CONTRIBUTING.md.
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/.."

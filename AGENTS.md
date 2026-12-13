@@ -61,9 +61,7 @@ The contract section below is a verbatim copy of `templates/agents-contract.md`:
 Each step runs the .NET part, then `web/` (`security-scan` ends with a repository-wide gitleaks scan),
 and stops at the first failure (non-zero exit code).
 
-- Requirements: the .NET SDK pinned by `global.json`, Node 26 with npm, and
-  [gitleaks](https://github.com/gitleaks/gitleaks#installing) ≥ 8.19 on the `PATH` (`security-scan`).
-  `security-scan` needs network access (NuGet and npm vulnerability databases).
+- Requirements (tools, versions, network access) and how to check them: [CONTRIBUTING.md](CONTRIBUTING.md).
 - `web/node_modules` is installed with `npm ci` when it is missing or older than `web/package-lock.json`.
 - `security-scan` runs NuGetAudit (vulnerabilities are errors), `npm audit --audit-level=high`
   and gitleaks on the whole Git history.
