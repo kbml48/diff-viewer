@@ -22,7 +22,8 @@ Choose the next issue to work on and prepare its branch, following the session c
    candidates with the dependencies that block them. Ask the user to confirm before going on.
    If no candidate is eligible, explain why and stop.
 6. Create the branch `<type>/<number>-<slug>` from `origin/main`
-   (`git switch --no-track -c <type>/<number>-<slug> origin/main`, so that `main` is not its upstream): `<type>` is the commit type that fits the
+   (`git switch --no-track -c <type>/<number>-<slug> origin/main`, so that `main` is not its
+   upstream): `<type>` is the commit type that fits the
    issue (`feat`, `fix`, `docs`, `build`, `ci`, `chore`…), `<slug>` 2 to 4 English words in kebab-case.
 7. Summarise the issue: goal, "Contenu", "Hors contenu", acceptance criteria. If it is unclear
    or too big, say so instead of guessing (and propose a comment for the issue).

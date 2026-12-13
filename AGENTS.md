@@ -79,15 +79,18 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
 - `/orchestrate`: the orchestrator, started by the human in the main clone. A session that keeps
   running on the current milestone: it picks the issues `/next-task` would pick (at most 3 open PRs
   and running task sessions in total), creates one worktree per issue outside the repository
-  (`git worktree add --no-track -b <type>/<n>-<slug> <dir> origin/main`) and starts a task session in it.
-  It then watches each PR, relaunches a task session once on a conflict or a failing check,
+  (`git worktree add --no-track -b <type>/<n>-<slug> <dir> origin/main`) and starts a task session
+  in it. It then watches each PR, relaunches a task session once on a conflict or a failing check,
   reports a blocked task in a comment on its issue, and removes the worktree and the branch after
   the merge. It rebuilds its state from Git and GitHub and compacts its context after each cycle.
+  A blocked task stays blocked: resume its session by hand, or delete its worktree and branch so
+  that the issue becomes a candidate again.
 - Task session (`/task <issue number>`): `opencode run` started from the worktree, with an empty
   context and only the issue number. It implements the issue, then follows `/finish` up to the PR.
   It never creates a branch or touches `main`, and resolves conflicts by merging `origin/main`:
-  a rebase would need a force push. Without a terminal, permission requests (control files) are
-  rejected: the task then stops as blocked, and the human resumes it with `opencode --session <id>`.
+  a rebase would need a force push. Such a PR can only be squash-merged. Without a terminal,
+  permission requests (control files) are rejected: the task then stops as blocked, and the human
+  resumes it with `opencode --session <id>`.
 - `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose
   dependencies are closed, asks for confirmation and creates its branch from `origin/main` in the
   current checkout, which may be a worktree. For working by hand, without the orchestrator.

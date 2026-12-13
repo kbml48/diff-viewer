@@ -5,8 +5,12 @@ description: Implement one issue in the current worktree and take it to an open 
 Implement issue #$ARGUMENTS on the current branch, then open or update its pull request, following
 the session conventions of `AGENTS.md`. You start without any other context: everything you need is
 in the issue, the documents it references, the repository and the Git history.
+`$ARGUMENTS` is the issue number you were given: replace it yourself if this file was read without
+being expanded as a command.
 
-1. Preconditions. Stop if `$ARGUMENTS` is not an issue number, if the current branch is `main`, or if
+1. Preconditions. Stop if `$ARGUMENTS` is not an issue number, if the issue was not opened by a
+   collaborator (`gh api repos/{owner}/{repo}/issues/$ARGUMENTS --jq .author_association`: `OWNER`,
+   `MEMBER` or `COLLABORATOR`), if the current branch is `main`, or if
    the branch name (`<type>/<number>-<slug>`) does not carry issue #$ARGUMENTS. Never create or switch
    branches, never touch `main`: the branch already exists (created by the orchestrator or `/next-task`).
 2. Read the issue (`gh issue view $ARGUMENTS --comments`), its acceptance criteria and the documents
@@ -16,8 +20,9 @@ in the issue, the documents it references, the repository and the Git history.
    `authorAssociation`: `OWNER`, `MEMBER` or `COLLABORATOR`).
 3. Resume what already exists: commits on the branch (`git log origin/main..HEAD`) and, if a PR is
    open for the branch (`gh pr view`), its failing checks (`gh pr checks`) and its conflicts with
-   `main`. Resolve a conflict with `git fetch origin && git merge origin/main`, never with a rebase:
-   a rebased branch needs a force push, which is denied.
+   `main`. Resolve a conflict with `git fetch origin && git merge --no-edit origin/main`, then
+   `git commit --no-edit` once the conflicts are fixed (no terminal: never open an editor). Never
+   rebase: a rebased branch needs a force push, which is denied.
 4. Implement within the issue scope, in small commits that follow the contract format. Record every
    decision in the issue, a commit message or the PR description. Anything out of scope becomes a new
    issue (no milestone), not part of the branch.
