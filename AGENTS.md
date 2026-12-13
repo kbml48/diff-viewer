@@ -82,6 +82,9 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   execution report and opens the PR with `Closes #<issue number>`.
 - `reviewer`: read-only sub-agent for the `code-review` step (file reads, `git log`, `git diff`);
   it only receives the base branch.
+- `frontend-design` skill (`.opencode/skills/frontend-design/`): visual design guidance, load it before
+  building or reshaping UI in `web/`. Verbatim copy of `skills/frontend-design` from `anthropics/skills`
+  at commit `41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f` (Apache-2.0): update it by copying a newer commit, never by hand.
 - Permissions: `git push --force` and pushes to `main` are denied, so is `rm -rf`;
   editing a control file asks for confirmation. Shell rules match the command text, so they are
   best effort (a bare `git push` while on `main` is not caught): the protection of `main` stays the barrier.
