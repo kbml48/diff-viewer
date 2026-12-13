@@ -39,7 +39,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Full history, for the main ancestry check below.
+          fetch-depth: 0
           persist-credentials: false
+      - name: Check that the tag is on main
+        # Only main went through the contract steps of the CI: a tag pushed on another branch
+        # must not become a signed, public release.
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::tag $TAG does not point to a commit of main"
+            exit 1
+          fi
+      # No dependency cache, unlike ci.yml: a poisoned cache must not reach attested binaries.
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -66,7 +77,8 @@ jobs:
       - name: Smoke test without .NET installed
         if: matrix.rid == 'linux-x64'
         # A bare Ubuntu image has no .NET: the binary must carry its runtime. Mounted read-only,
-        # so the container cannot alter the binary that gets released.
+        # so the container cannot alter the binary that gets released. Linux only: Windows runners
+        # have .NET installed, and both binaries come from the same csproj properties.
         run: docker run --rm -v "$PWD/publish:/app:ro" ubuntu:24.04 /app/diffview --version
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
