@@ -5,8 +5,8 @@ description: Pick the next ready issue of the current milestone and create its b
 Choose the next issue to work on and prepare its branch, following the session conventions of
 `AGENTS.md`. Do not implement anything. Requested issue (optional): $ARGUMENTS
 
-1. Stop and say so if the working tree is not clean. Otherwise switch to `main` and update it
-   (`git switch main && git pull --ff-only`).
+1. Stop and say so if the working tree is not clean. Otherwise update `origin/main`
+   (`git fetch origin`). Do not switch to `main`: it may be checked out in another worktree.
 2. The current milestone is the open milestone with the earliest due date; milestones without a
    due date come after, by lowest number:
    `gh api --paginate 'repos/{owner}/{repo}/milestones?state=open&per_page=100'`.
@@ -21,7 +21,8 @@ Choose the next issue to work on and prepare its branch, following the session c
 5. Propose the eligible issue with the smallest task code (or issue number). List the other
    candidates with the dependencies that block them. Ask the user to confirm before going on.
    If no candidate is eligible, explain why and stop.
-6. Create the branch `<type>/<number>-<slug>` from `main`: `<type>` is the commit type that fits the
+6. Create the branch `<type>/<number>-<slug>` from `origin/main`
+   (`git switch -c <type>/<number>-<slug> origin/main`): `<type>` is the commit type that fits the
    issue (`feat`, `fix`, `docs`, `build`, `ci`, `chore`…), `<slug>` 2 to 4 English words in kebab-case.
 7. Summarise the issue: goal, "Contenu", "Hors contenu", acceptance criteria. If it is unclear
    or too big, say so instead of guessing (and propose a comment for the issue).
