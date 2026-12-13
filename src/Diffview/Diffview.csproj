@@ -4,6 +4,24 @@
     <AssemblyName>diffview</AssemblyName>
     <RootNamespace>Diffview</RootNamespace>
   </PropertyGroup>
+
+  <!-- Release binaries (.github/workflows/release.yml): one self-contained executable per platform,
+       so users need no .NET installed. Listing the runtimes here records their packages in
+       packages.lock.json, which the locked restore of the CI requires. -->
+  <PropertyGroup>
+    <RuntimeIdentifiers>linux-x64;win-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+  <!-- Only when a runtime is chosen (`dotnet publish -r <rid>`): a self-contained build without one
+       is an error, and the everyday framework-dependent build must keep working. -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' != ''">
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <!-- The single-file analyzer pulls the ILLink package, whose version follows the installed SDK:
+         recorded in packages.lock.json, it would break the locked restore at every SDK patch.
+         The release workflow runs each binary instead (smoke test). -->
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+  </PropertyGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Diffview.Tests" />
   </ItemGroup>

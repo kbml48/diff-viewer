@@ -86,6 +86,17 @@ Limits and exceptions:
   staged changes: run `scripts/check security-scan` before pushing, as a pushed secret is leaked.
 - Uninstall them with `git config --unset core.hooksPath`.
 
+## Releasing
+
+Tag a commit of `main` and push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
+The `release` workflow ([`.github/workflows/release.yml`](.github/workflows/release.yml)) then
+publishes the GitHub Release: one self-contained binary per platform, `SHA256SUMS` and a provenance
+attestation. The tag sets the version (`<Version>` in `Directory.Build.props` is only the version of
+local builds); a suffix such as `v0.1.0-rc.1` gives a pre-release.
+
+Check a downloaded binary with `sha256sum --check --ignore-missing SHA256SUMS` and
+`gh attestation verify <binary> --repo kbml48/diff-viewer`.
+
 ## Platforms
 
 The CI runs every contract step on Linux and on Windows (Git Bash). Other platforms are not tested,

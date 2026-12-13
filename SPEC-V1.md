@@ -9,6 +9,7 @@
 | Forme | CLI + mini serveur web local (vue légère, compatible mobile) |
 | Backend | .NET (ASP.NET Core minimal API), publié en exécutable unique **self-contained single-file** (Native AOT évalué plus tard) |
 | Plateformes V1 | Linux x64 (dont WSL) et Windows x64 |
+| Distribution V1 | **GitHub Releases uniquement** : un binaire par plateforme, checksums SHA-256 et attestation de provenance, publiés par un tag `v<version>`. Pas de script d'installation ni de gestionnaire de paquets |
 | Langue | Anglais (interface web, CLI, contrat) |
 | Frontend | Vite + React (SPA), build statique embarqué dans le binaire .NET |
 | Accès Git | Appel du binaire `git` en sous-processus (pas de LibGit2Sharp) |
@@ -242,5 +243,4 @@ mélange de natures de changement. En 🟠/🔴 : suggestion de découpage (par 
 ## Questions ouvertes
 
 Aucune bloquante pour la V1. Points à préciser pendant l'implémentation :
-- écrans exacts de la vue web (desktop et mobile) ;
-- mode de distribution du binaire (releases GitHub, script d'installation…).
+- écrans exacts de la vue web (desktop et mobile).

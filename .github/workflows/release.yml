@@ -1,0 +1,134 @@
+# Release: pushing a tag `v<version>` publishes the GitHub Release of that version, with one
+# self-contained single-file binary per platform, their SHA-256 checksums and a provenance
+# attestation (verify with `gh attestation verify <binary> --repo kbml48/diff-viewer`).
+# GitHub Releases are the only distribution channel of V1 (SPEC-V1.md).
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# Never cancel a release half-way: a second push of the same tag waits for the first run.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  binaries:
+    name: binary (${{ matrix.rid }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      matrix:
+        include:
+          - rid: linux-x64
+            runner: ubuntu-latest
+            executable: diffview
+          - rid: win-x64
+            runner: windows-latest
+            executable: diffview.exe
+    defaults:
+      run:
+        shell: bash
+    env:
+      RID: ${{ matrix.rid }}
+      EXECUTABLE: ${{ matrix.executable }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, for the main ancestry check below.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check that the tag is on main
+        # Only main went through the contract steps of the CI: a tag pushed on another branch
+        # must not become a signed, public release.
+        run: |
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::tag $TAG does not point to a commit of main"
+            exit 1
+          fi
+      # No dependency cache, unlike ci.yml: a poisoned cache must not reach attested binaries.
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+      - name: Publish
+        run: |
+          version=${TAG#v}
+          # Same shape as the version test of tests/Diffview.Tests: a typo in the tag fails here,
+          # not in the hands of a user.
+          if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::tag $TAG is not v<major>.<minor>.<patch>[-<prerelease>]"
+            exit 1
+          fi
+          dotnet publish src/Diffview -c Release -r "$RID" -p:Version="$version" -o publish
+      - name: Smoke test
+        run: |
+          # On Windows the line ends with \r\n, and command substitution only strips the \n.
+          actual=$(publish/"$EXECUTABLE" --version | tr -d '\r')
+          echo "diffview --version: $actual"
+          # InformationalVersion: the version of the tag, then "+<commit sha>".
+          expected="${TAG#v}+$(git rev-parse HEAD)"
+          if [[ $actual != "$expected" ]]; then
+            echo "::error::expected $expected"
+            exit 1
+          fi
+      - name: Smoke test without .NET installed
+        if: matrix.rid == 'linux-x64'
+        # A bare Ubuntu image has no .NET: the binary must carry its runtime. Mounted read-only,
+        # so the container cannot alter the binary that gets released. Linux only: Windows runners
+        # have .NET installed, and both binaries come from the same csproj properties.
+        run: |
+          actual=$(docker run --rm -v "$PWD/publish:/app:ro" ubuntu:24.04 /app/diffview --version)
+          expected="${TAG#v}+$(git rev-parse HEAD)"
+          if [[ $actual != "$expected" ]]; then
+            echo "::error::expected $expected, got $actual"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: diffview-${{ matrix.rid }}
+          path: publish/${{ matrix.executable }}
+          if-no-files-found: error
+
+  release:
+    name: release
+    needs: binaries
+    runs-on: ubuntu-latest
+    # Write permissions are limited to this job, which runs no project code.
+    permissions:
+      contents: write # create the release
+      id-token: write # sign the attestation
+      attestations: write # store the attestation
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: artifacts
+      - name: Name the assets and compute their checksums
+        run: |
+          mkdir assets
+          # Version-free names, so that .../releases/latest/download/<asset> is a stable URL.
+          mv artifacts/diffview-linux-x64/diffview assets/diffview-linux-x64
+          mv artifacts/diffview-win-x64/diffview.exe assets/diffview-win-x64.exe
+          chmod +x assets/diffview-linux-x64
+          cd assets
+          sha256sum diffview-linux-x64 diffview-win-x64.exe >SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            assets/diffview-linux-x64
+            assets/diffview-win-x64.exe
+      - name: Create the release
+        run: |
+          # A tag with a pre-release suffix (v1.0.0-rc.1) gives a pre-release.
+          prerelease=()
+          [[ $TAG == *-* ]] && prerelease=(--prerelease)
+          gh release create "$TAG" --verify-tag --generate-notes --title "diffview ${TAG#v}" "${prerelease[@]}" \
+            assets/diffview-linux-x64 assets/diffview-win-x64.exe assets/SHA256SUMS

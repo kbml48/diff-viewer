@@ -19,7 +19,8 @@ internal static class Program
         return 2;
     }
 
-    // InformationalVersion is <Version> from Directory.Build.props, plus "+<commit sha>" when built from Git.
+    // InformationalVersion is <Version> (Directory.Build.props, or the tag for release builds),
+    // plus "+<commit sha>" when built from Git.
     internal static string Version =>
         typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
         ?? "unknown";
