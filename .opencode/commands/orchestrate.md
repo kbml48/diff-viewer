@@ -20,7 +20,8 @@ Never rely on your memory: rebuild the state from Git and GitHub at the start of
 
 - Open PRs: `gh pr list --state open --json number,url,headRefName`.
 - Worktrees: `git worktree list --porcelain`; local branches: `git branch --format='%(refname:short)'`.
-- Running task sessions: `pgrep -af 'opencode run --title task-'`.
+- Running task sessions: `pgrep -af '[o]pencode run --title task-'` (the brackets keep the shell
+  running `pgrep` out of the matches).
 - Issue `<n>` is **in progress** when a branch `<type>/<n>-<slug>` exists locally or as the head of
   an open PR, or a worktree `<n>-<slug>` exists.
 - A **slot** is an in-progress issue that has an open PR or a running session. At most 3 slots.
@@ -30,9 +31,10 @@ Never rely on your memory: rebuild the state from Git and GitHub at the start of
 Run a cycle now, then each time a background command you started finishes.
 
 1. `git fetch --prune origin`, then rebuild the state.
-2. Clean up. For every worktree or local branch whose PR is merged (`gh pr view <branch> --json state`):
-   `git worktree remove <dir>`, then `git branch -D <branch>`. If its PR was closed without a merge,
-   leave everything in place and tell the human.
+2. Clean up. Only touch the worktrees you create (under `<root>/../$(basename <root>).worktrees/`)
+   and their branches; leave every other branch alone. For each one whose PR is merged
+   (`gh pr view <branch> --json state`): `git worktree remove <dir>`, then `git branch -D <branch>`.
+   If its PR was closed without a merge, leave everything in place and tell the human.
 3. Fill the free slots. The candidates are those of `/next-task` (steps 2 to 4 of
    `.opencode/commands/next-task.md`: current milestone, `spec: prêt`, every dependency closed),
    minus the issues in progress, smallest task code first. For each one:
