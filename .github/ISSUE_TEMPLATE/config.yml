@@ -1,0 +1,2 @@
+# Every issue starts from a template, so that a session without memory finds the same sections.
+blank_issues_enabled: false
