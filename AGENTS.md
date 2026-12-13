@@ -79,7 +79,7 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
 - `/orchestrate`: the orchestrator, started by the human in the main clone. A session that keeps
   running on the current milestone: it picks the issues `/next-task` would pick (at most 3 open PRs
   and running task sessions in total), creates one worktree per issue outside the repository
-  (`git worktree add -b <type>/<n>-<slug> <dir> origin/main`) and starts a task session in it.
+  (`git worktree add --no-track -b <type>/<n>-<slug> <dir> origin/main`) and starts a task session in it.
   It then watches each PR, relaunches a task session once on a conflict or a failing check,
   reports a blocked task in a comment on its issue, and removes the worktree and the branch after
   the merge. It rebuilds its state from Git and GitHub and compacts its context after each cycle.
@@ -89,8 +89,8 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   a rebase would need a force push. Without a terminal, permission requests (control files) are
   rejected: the task then stops as blocked, and the human resumes it with `opencode --session <id>`.
 - `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose
-  dependencies are closed, asks for confirmation and creates its branch from `origin/main`
-  (also in a worktree). For working by hand, without the orchestrator.
+  dependencies are closed, asks for confirmation and creates its branch from `origin/main` in the
+  current checkout, which may be a worktree. For working by hand, without the orchestrator.
 - `/finish`: runs `scripts/check all`, the `reviewer` sub-agent, loops until everything is OK, writes the
   execution report and opens the PR with `Closes #<issue number>`.
 - `reviewer`: read-only sub-agent for the `code-review` step (file reads, `git log`, `git diff`);
