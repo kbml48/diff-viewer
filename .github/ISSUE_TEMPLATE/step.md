@@ -7,6 +7,8 @@ title: "[<code>] <résumé>"
 <!--
 Une session d'agent sans mémoire doit trouver ici tout ce dont elle a besoin.
 Garder les titres de section tels quels : `/next-task` lit `## Dépendances`.
+Dépendances : `#<numéro>` ou code de tâche (`E<n>` = l'issue dont le titre commence par `[E<n>]`),
+séparés par des virgules ; `Aucune` sinon.
 -->
 
 ## Objectif
@@ -36,5 +38,3 @@ Garder les titres de section tels quels : `/next-task` lit `## Dépendances`.
 <!-- Lignes modifiées, lockfiles exclus : ≤ 200 visé, > 400 interdit (découper l'issue). -->
 
 ## Dépendances
-
-<!-- `#<numéro>` ou code de tâche (`E5` = l'issue dont le titre commence par `[E5]`), séparés par des virgules ; `Aucune` sinon. -->

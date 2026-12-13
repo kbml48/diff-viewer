@@ -34,4 +34,4 @@ build scripts…) touched, or "None". -->
 
 <!-- Review verdict, findings left as is, and steps not available yet. -->
 
-Report: `.git/diffview/<sha>.json`
+Report: `$(git rev-parse --git-common-dir)/diffview/<sha>.json`
