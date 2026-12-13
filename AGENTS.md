@@ -74,7 +74,7 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
 
 ### opencode commands
 
-`.opencode/` reduces a session to two commands:
+`.opencode/` reduces a session to two commands, with a few supporting pieces:
 
 - `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose
   dependencies are closed, asks for confirmation and creates its branch.
@@ -83,8 +83,11 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
 - `reviewer`: read-only sub-agent for the `code-review` step (file reads, `git log`, `git diff`);
   it only receives the base branch.
 - `frontend-design` skill (`.opencode/skills/frontend-design/`): visual design guidance, load it before
-  building or reshaping UI in `web/`. Verbatim copy of `skills/frontend-design` from `anthropics/skills`
-  at commit `41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f` (Apache-2.0): update it by copying a newer commit, never by hand.
+  building or reshaping UI in `web/`. Its "client" and "brief" are the issue: confirm or record design
+  choices there, not in the conversation. diffview is a local review tool, not a landing page: apply its
+  typography, restraint, accessibility and writing guidance; ignore what is about heroes or marketing copy.
+  Verbatim copy of `skills/frontend-design` from `anthropics/skills` at commit
+  `41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f` (Apache-2.0): update it by copying a newer commit, never by hand.
 - Permissions: `git push --force` and pushes to `main` are denied, so is `rm -rf`;
   editing a control file asks for confirmation. Shell rules match the command text, so they are
   best effort (a bare `git push` while on `main` is not caught): the protection of `main` stays the barrier.
