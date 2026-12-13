@@ -70,11 +70,7 @@ and stops at the first failure (non-zero exit code).
 
 Install them once per clone with `scripts/install-hooks` (sets `core.hooksPath` to `.githooks/`).
 They give feedback in seconds, before the CI; they do not replace the contract steps.
-
-- `pre-commit`: `scripts/check format <staged files>` (working-tree content of the staged files),
-  then gitleaks on the staged changes.
-- `commit-msg`: `scripts/check-commit-msg`, the commit convention also checked by the CI
-  (merge and `fixup!`/`squash!`/`amend!` commits excepted; the CI rejects the latter).
+What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#git-hooks).
 
 ### opencode commands
 
