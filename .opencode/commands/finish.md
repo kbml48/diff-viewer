@@ -28,8 +28,8 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
    `gh pr create --base main --title '<title>' --body-file <file>` (`gh pr create` does not apply the
    template by itself), `<file>` written outside the working tree, e.g.
    `$(git rev-parse --git-common-dir)/diffview/pr-body-<sha>.md` (one file per commit: worktrees
-   share that directory; delete it once the PR is created or edited). Single quotes around the title
-   keep its backticks from being run by the shell:
+   share that directory; delete it afterwards, whatever the outcome). Single quotes around the title
+   keep its backticks from being run by the shell; write an apostrophe in it as `'\''`:
    - title: follows the commit convention (checked by the CI), summarising the whole branch;
    - body: `.github/pull_request_template.md`, every section filled in its order, its comments
      removed, `Closes #<number>` completed. In particular:

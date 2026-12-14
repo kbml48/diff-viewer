@@ -45,8 +45,8 @@ may share one row. -->
 
 ## Review map and volume
 
-<!-- Output of `scripts/review-map` run on the final commit; its last line is the volume (changed lines,
-lockfiles excluded: ≤ 200 aimed, > 400 rejected). Above 200, say why the branch was not split. -->
+<!-- Output of `scripts/review-map` run on the final commit; its "Volume" line gives the changed lines
+(lockfiles excluded: ≤ 200 aimed, > 400 rejected). Above 200, say why the branch was not split. -->
 
 ## Risks and points of attention
 
