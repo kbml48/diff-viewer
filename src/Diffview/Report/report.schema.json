@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "diffview execution report",
+  "description": "Declaration by the agent that every contract step ran and passed on the commit `sha`. Written to <git-common-dir>/diffview/<sha>.json.",
+  "type": "object",
+  "required": ["diffview", "sha", "base", "agent", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "diffview": {
+      "description": "Version of the report format.",
+      "const": 1
+    },
+    "sha": {
+      "description": "Full SHA of the commit the steps ran on (SHA-1 or SHA-256, lowercase hexadecimal, as printed by `git rev-parse HEAD`).",
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "base": {
+      "description": "Base branch the change is compared with.",
+      "type": "string",
+      "minLength": 1
+    },
+    "agent": {
+      "description": "Name of the agent that ran the steps.",
+      "type": "string",
+      "minLength": 1
+    },
+    "steps": {
+      "description": "Contract steps that ran, each at most once. Steps marked `skip` in .diffview.yml are left out; `code-review` can never be skipped, so it is required.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/step" },
+      "allOf": [
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "format" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "build" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "static-analysis" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "test" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "security-scan" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "code-review" } } },
+          "maxContains": 1
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "step": {
+      "type": "object",
+      "required": ["name", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "description": "Contract step.",
+          "enum": ["format", "build", "static-analysis", "test", "security-scan", "code-review"]
+        },
+        "status": {
+          "description": "Only passed steps are reported: a failed step must be fixed before writing the report.",
+          "const": "ok"
+        },
+        "command": { "description": "Informative: command that ran the step.", "type": "string" },
+        "durationMs": { "description": "Informative: duration of the step in milliseconds.", "type": "integer", "minimum": 0 },
+        "log": { "description": "Informative: output of the step, or the path of its log.", "type": "string" },
+        "summary": { "description": "Informative: short summary (for example the review verdict).", "type": "string" }
+      }
+    }
+  }
+}
