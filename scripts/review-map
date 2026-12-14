@@ -27,7 +27,7 @@ test        web/src/**/*.test.ts web/src/**/*.test.tsx
 critical    templates/
 critical    src/Diffview/Diffview.csproj
 critical    .diffview.yml scripts/ .github/workflows/
-docs-config *.csproj packages.lock.json Directory.*.props nuget.config global.json diffview.slnx
+docs-config *.csproj Directory.*.props nuget.config global.json diffview.slnx
 docs-config web/*.json web/*.config.* web/*.js web/.npmrc web/.nvmrc web/.prettierignore
 test        tests/Diffview.Tests/
 critical    src/Diffview/*.cs
@@ -85,14 +85,18 @@ category_of() {
   printf 'unclassified'
 }
 
-# Fails here, with Git's message, when the base does not exist: a failure inside the process
-# substitution below would go unnoticed.
-merge_base=$(git merge-base "$base" HEAD)
+# --end-of-options: a base starting with `-` is a revision, never an option.
+if ! merge_base=$(git merge-base --end-of-options "$base" HEAD); then
+  echo "error: cannot find the merge base of '$base' and HEAD (unknown base or unrelated histories)" >&2
+  exit 1
+fi
 # -z: paths are not quoted. A renamed file is the record `<added>\t<deleted>\t`, then its old and new
 # paths as two more records. The options override a configuration that would change the paths
 # (diff.relative) or disable rename detection (diff.renames).
 mapfile -d '' -t records < <(git -c core.fsmonitor=false diff --numstat -z -M --no-relative \
   --no-ext-diff --no-textconv "$merge_base" HEAD)
+# set -e ignores a failure inside a process substitution: an all-zero map must never hide one.
+wait $!
 
 declare -A files=() added=() deleted=()
 for category in "${categories[@]}" lockfiles; do
@@ -100,7 +104,11 @@ for category in "${categories[@]}" lockfiles; do
 done
 unclassified=()
 for ((i = 0; i < ${#records[@]}; i++)); do
-  IFS=$'\t' read -r additions deletions path <<<"${records[i]}"
+  # Split by hand rather than with `read`, which stops at a newline and trims tabs of the path.
+  additions=${records[i]%%$'\t'*}
+  path=${records[i]#*$'\t'}
+  deletions=${path%%$'\t'*}
+  path=${path#*$'\t'}
   if [[ -z $path ]]; then
     path=${records[i + 2]}
     ((i += 2))

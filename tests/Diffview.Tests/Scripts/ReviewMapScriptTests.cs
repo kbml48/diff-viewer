@@ -26,7 +26,12 @@ public sealed class ReviewMapScriptTests : IDisposable
         _repo.WriteFile("tests/Diffview.Tests/FooTests.cs", "a\nb\nc\nd\n");
         _repo.WriteFile("tests/Diffview.Tests/Fixtures/Helper.cs", "a\n");
         _repo.WriteFile("README.md", "# Title\nMore.\n");
+        _repo.WriteFile("web/src/views/App.test.tsx", "a\n");
         _repo.WriteFile("tools/thing.txt", "a\nb\n");
+        // A folder pattern of the map (`scripts/`) only matches at the root.
+        _repo.WriteFile("docs/scripts/note.txt", "a\n");
+        // Binary files count as 0 lines.
+        File.WriteAllBytes(Path.Combine(_repo.RepositoryPath, "logo.png"), [0, 1, 2]);
         _repo.WriteFile("web/package-lock.json", string.Concat(Enumerable.Repeat("{}\n", 10)));
         _repo.Commit("feat: change one file per category", "Input of the review map.");
         // A commit of the base made after the branch started is not part of the branch.
@@ -44,16 +49,18 @@ public sealed class ReviewMapScriptTests : IDisposable
             | --- | ---: | ---: | ---: |
             | critical | 2 | 4 | 1 |
             | production | 1 | 2 | 0 |
-            | test | 1 | 4 | 0 |
+            | test | 2 | 5 | 0 |
             | fixture | 1 | 1 | 0 |
             | docs-config | 1 | 1 | 0 |
-            | unclassified | 1 | 2 | 0 |
+            | unclassified | 3 | 3 | 0 |
             | lockfiles (not in the volume) | 1 | 10 | 0 |
 
-            Volume (lockfiles excluded): 15 changed lines.
+            Volume (lockfiles excluded): 17 changed lines.
 
             Unclassified files, to review as critical and to add to the map in scripts/review-map:
 
+            - `docs/scripts/note.txt`
+            - `logo.png`
             - `tools/thing.txt`
 
             """.ReplaceLineEndings("\n"),
@@ -85,9 +92,12 @@ public sealed class ReviewMapScriptTests : IDisposable
         };
         startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "scripts", "review-map"));
         startInfo.ArgumentList.Add(baseBranch);
-        // Git must find the test repository, not one above it or one named by the environment
-        // (a Git hook running the tests sets GIT_DIR).
-        startInfo.Environment["GIT_CEILING_DIRECTORIES"] = TestRepo.TestsRoot;
+        // Git ignores the machine configuration and finds the test repository, not one named by the
+        // environment (a Git hook running the tests sets GIT_DIR).
+        foreach (var (name, value) in _repo.IsolatedEnvironment)
+        {
+            startInfo.Environment[name] = value;
+        }
         startInfo.Environment.Remove("GIT_DIR");
         startInfo.Environment.Remove("GIT_WORK_TREE");
         startInfo.Environment.Remove("GIT_INDEX_FILE");
