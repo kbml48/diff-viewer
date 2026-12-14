@@ -74,6 +74,7 @@ noticed on the way (#n), or "None". -->
 | code-review     |        |
 
 <!-- Steps not available yet, the review verdict, and the findings left as is (with the reason).
-Replace the report path below with the real one, sha included. -->
+Replace `<sha>` below with the full sha of the last commit; keep the `$(git rev-parse …)` form,
+which does not expose a local path. -->
 
 Report: `$(git rev-parse --git-common-dir)/diffview/<sha>.json`
