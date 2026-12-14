@@ -13,6 +13,7 @@ internal sealed record ReviewRange(
     string MergeBase,
     string GitCommonDir)
 {
+    // Also the name of a range resolved from an explicit "HEAD" argument: callers cannot tell them apart.
     public const string DetachedHead = "HEAD";
 
     // Bases tried in this order when --base is not given. Fully qualified, so that a tag or a
@@ -36,7 +37,7 @@ internal sealed record ReviewRange(
                     $"'{branchName}' and the base '{baseName}' have no common commit: choose another base with --base.");
             return new ReviewRange(branchName, branchSha, baseName, baseSha, mergeBase, gitCommonDir);
         }
-        catch (GitNotFoundException exception)
+        catch (Exception exception) when (exception is GitNotFoundException or DirectoryNotFoundException)
         {
             throw new ReviewRangeException(exception.Message, exception);
         }

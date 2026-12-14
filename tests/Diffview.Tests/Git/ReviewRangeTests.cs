@@ -130,7 +130,7 @@ public sealed class ReviewRangeTests : IDisposable
 
         var exception = Assert.Throws<ReviewRangeException>(() => ReviewRange.Resolve(_repo.Git, null, null));
 
-        Assert.Contains("--base", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("No base branch found", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -149,6 +149,16 @@ public sealed class ReviewRangeTests : IDisposable
         var exception = Assert.Throws<ReviewRangeException>(() => ReviewRange.Resolve(_repo.Git, "nope", null));
 
         Assert.Contains("Unknown branch 'nope'", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void UnexpectedGitFailureIsNotReportedAsAnUnknownBranch()
+    {
+        // Git fails with exit code 128, not 1, on a reflog entry that does not exist.
+        var exception = Assert.Throws<ReviewRangeException>(() => ReviewRange.Resolve(_repo.Git, "main@{99}", null));
+
+        Assert.DoesNotContain("Unknown branch", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(128, Assert.IsType<GitCommandException>(exception.InnerException).ExitCode);
     }
 
     [Fact]
