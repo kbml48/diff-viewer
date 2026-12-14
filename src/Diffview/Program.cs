@@ -102,7 +102,7 @@ internal static class Program
         });
         SetNotImplemented(report);
 
-        var init = new Command("init", "Create the diffview configuration and write the contract into AGENTS.md / CLAUDE.md.");
+        var init = new Command("init", "Create the diffview configuration (.diffview.yml) at the root of the repository.");
         init.SetAction(parseResult => InitCommand.Run(
             Directory.GetCurrentDirectory(),
             parseResult.InvocationConfiguration.Output,

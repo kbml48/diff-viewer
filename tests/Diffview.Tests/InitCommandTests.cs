@@ -65,11 +65,53 @@ public sealed class InitCommandTests : IDisposable
             Assert.Equal(ExitCodes.UsageError, exitCode);
             Assert.Empty(output);
             Assert.Contains("inside the working tree of a Git repository", error, StringComparison.Ordinal);
+            // Git's own message follows, for the causes diffview does not recognize.
+            Assert.Contains("fatal: not a git repository", error, StringComparison.Ordinal);
             Assert.False(File.Exists(Path.Combine(directory, ".diffview.yml")));
         }
         finally
         {
             Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void WriteNewFileLeavesNoFileWhenTheWriteFails()
+    {
+        var path = Path.Combine(_repo.RepositoryPath, "partial.yml");
+
+        Assert.Throws<IOException>(() => InitCommand.WriteNewFile(path, new FailingStream()));
+
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void WriteNewFileNeverReplacesOrDeletesAnExistingFile()
+    {
+        _repo.WriteFile("existing.yml", "kept");
+        var path = Path.Combine(_repo.RepositoryPath, "existing.yml");
+
+        Assert.Throws<IOException>(() => InitCommand.WriteNewFile(path, new MemoryStream([1, 2, 3])));
+
+        Assert.Equal("kept", File.ReadAllText(path));
+    }
+
+    // Returns a few bytes, then fails like a device error in the middle of the copy.
+    private sealed class FailingStream : MemoryStream
+    {
+        private bool _returnedFirstChunk;
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            if (_returnedFirstChunk)
+            {
+                throw new IOException("simulated read failure");
+            }
+            _returnedFirstChunk = true;
+            buffer[0] = (byte)'x';
+            return 1;
         }
     }
 
