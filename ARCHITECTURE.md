@@ -120,7 +120,8 @@ environment error.
 
 Each invariant names the test that checks it; an invariant without a test is checked by review only.
 The architecture tests (`tests/Diffview.Tests/Architecture/InvariantTests.cs`) read references from the
-compiled code: the compiler inlines a `const`, so reading one is not seen as a reference.
+compiled code: the compiler inlines a `const` and an enum value, so reading one is not seen as a reference.
+Invariant 5 also checks that every `Diffview` namespace is covered by one of its rows.
 
 1. **`GitRunner` is the only access to Git.** No other class starts `git` or reads `.git` internals. The one
    direct file read is the Git implementation of `IRepositoryReader`, for files under
@@ -152,8 +153,8 @@ compiled code: the compiler inlines a `const`, so reading one is not seen as a r
    - `Server`: `Output`, the registry, `Model`, `Git`, `Configuration`, `Report`;
    - CLI (root namespace `Diffview`, including `ExitCodes`): everything. Nothing depends on the CLI or
      `Server`; only the CLI maps a `Verdict` to an exit code.
-   Test: `InvariantTests.Invariant5DependenciesFollowTheFlow`, one case per namespace above (the exit code
-   mapping: review).
+   Test: `InvariantTests.Invariant5DependenciesFollowTheFlow`, one case per namespace above, and
+   `InvariantTests.Invariant5CoversEveryDiffviewNamespace` (the exit code mapping: review).
 6. **One definition per standard list**: lockfiles (`Git`, T4), control files and critical points
    (`FlaggedFiles`, T9), commit types and vague summaries (`Readability`, T10).
    Test: none (review).
