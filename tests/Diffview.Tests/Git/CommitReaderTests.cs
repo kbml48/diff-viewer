@@ -83,6 +83,18 @@ public sealed class CommitReaderTests : IDisposable
     }
 
     [Fact]
+    public void MixedLastParagraphWithAGitTrailerIsATrailerBlockAsForGit()
+    {
+        _repo.WriteFile("a.txt", "a\n");
+        _repo.Commit("feat: add a file", "    Indented first line.\n\nnot a trailer\nSigned-off-by: Someone <s@example.com>");
+
+        var commit = Assert.Single(Read());
+
+        Assert.Equal("    Indented first line.", commit.Body);
+        Assert.Equal([new Trailer("Signed-off-by", "Someone <s@example.com>")], commit.Trailers);
+    }
+
+    [Fact]
     public void MergeCommitsAreExcludedAndMergedCommitsKept()
     {
         _repo.WriteFile("a.txt", "a\n");
@@ -111,6 +123,20 @@ public sealed class CommitReaderTests : IDisposable
         var commit = Assert.Single(Read());
 
         Assert.Equal([new CommitFile("renamed.txt", 0, 0)], commit.Files);
+    }
+
+    [Fact]
+    public void RenameWithChangesToAnExoticPathCountsTheChangedLines()
+    {
+        const string Exotic = "dossier é/renommé 'cité' ✓.txt";
+        Directory.CreateDirectory(Path.Combine(_repo.RepositoryPath, "dossier é"));
+        _repo.Git.Run("mv", "base.txt", Exotic);
+        File.AppendAllText(Path.Combine(_repo.RepositoryPath, Exotic), "9\n");
+        _repo.Commit("refactor: rename and extend the base file", "Clearer name.");
+
+        var commit = Assert.Single(Read());
+
+        Assert.Equal([new CommitFile(Exotic, 1, 0)], commit.Files);
     }
 
     [Fact]

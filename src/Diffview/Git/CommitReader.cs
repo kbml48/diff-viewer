@@ -11,7 +11,8 @@ internal static class CommitReader
     private const char KeyValueSeparator = '\u001f';
 
     // Five fields per commit. %(trailers) without options is the trailer block exactly as written, which
-    // locates it in %b; the second one has one "<key>\x1f<value>" line per trailer.
+    // locates it in %b; the second one has one "<key>\x1f<value>" line per trailer. key_value_separator
+    // needs Git 2.31, the oldest version diffview accepts (ReviewRange).
     private const string MessageFormat =
         "--format=%H%x00%s%x00%b%x00%(trailers)%x00%(trailers:only,unfold,key_value_separator=%x1f)";
     private const int MessageFields = 5;
@@ -49,7 +50,7 @@ internal static class CommitReader
                 throw Unexpected($"trailer block of {sha} not found in its body");
             }
             return new Commit(
-                sha, messages[field + 1], body[..blockStart].Trim(), ReadTrailers(messages[field + 4], sha), files[index]);
+                sha, messages[field + 1], body[..blockStart].TrimStart('\n').TrimEnd(), ReadTrailers(messages[field + 4], sha), files[index]);
         }).ToList();
     }
 
