@@ -2,17 +2,26 @@
 # Review map of a branch: its changed files grouped by criticality category, so that the reviewer of a
 # diffview pull request sees where to focus (ARCHITECTURE.md, "Criticality map").
 #
-# Usage: scripts/review-map [base]   (default: origin/main)
+# Usage: scripts/review-map [--files] [base]   (default base: origin/main)
 #
 # Reads `git diff --numstat <base>...HEAD` (changes since the merge base, renames detected, a renamed
 # file classified by its new path) and prints on stdout a Markdown table: category, files, added and
 # deleted lines. Lockfiles get a row of their own and stay out of the volume, as in the contract
 # (SPEC-V1.md, "Volume de revue"). Paths that match no pattern are listed below the table.
-# Binary files count as 0 lines. Run it from anywhere inside the repository.
+# Binary files count as 0 lines. With --files, the same output is followed by a second Markdown table,
+# one row per file (file, category, added and deleted lines) in review order: critical, unclassified,
+# production, test, fixture, docs-config, then lockfiles, by path within a category; a renamed file is
+# shown `old` → `new`, a binary file has `binary` instead of line counts. It is the base of the
+# "Files changed" section of the pull request template. Run it from anywhere inside the repository.
 # Requires bash >= 4.4 (mapfile -d), as shipped with Linux distributions and Git for Windows.
 set -euo pipefail
 
-readonly base=${1:-origin/main}
+list_files=false
+if [[ ${1-} == --files ]]; then
+  list_files=true
+  shift
+fi
+readonly list_files base=${1:-origin/main}
 
 # The criticality map: the only definition of its patterns, each row explained in ARCHITECTURE.md.
 # One row per line, `<category> <pattern>...`; rows are read in order and the first matching row wins.
@@ -37,6 +46,9 @@ production  src/Diffview/Output/ web/src/api/samples/ web/src/ web/index.html
 docs-config *.md LICENSE .gitattributes .gitignore .editorconfig .github/ .opencode/ .githooks/
 '
 readonly categories=(critical production test fixture docs-config unclassified)
+# Order of the rows of the --files table: what needs the closest look first.
+declare -rA review_rank=([critical]=1 [unclassified]=2 [production]=3 [test]=4 [fixture]=5
+  [docs-config]=6 [lockfiles]=7)
 
 # The standard lockfile list of the contract (SPEC-V1.md), matched on the file name.
 readonly lockfiles=' package-lock.json npm-shrinkwrap.json pnpm-lock.yaml yarn.lock bun.lock
@@ -103,18 +115,27 @@ for category in "${categories[@]}" lockfiles; do
   files[$category]=0 added[$category]=0 deleted[$category]=0
 done
 unclassified=()
+# Rows of the --files table, and their sort keys `<rank>\t<index in file_rows>\t<new path>`: the rank
+# and the index contain no tab, so the index can be read back whatever the path contains.
+file_rows=() file_keys=()
 for ((i = 0; i < ${#records[@]}; i++)); do
   # Split by hand rather than with `read`, which stops at a newline and trims tabs of the path.
   additions=${records[i]%%$'\t'*}
   path=${records[i]#*$'\t'}
   deletions=${path%%$'\t'*}
   path=${path#*$'\t'}
+  shown=\`$path\`
   if [[ -z $path ]]; then
     path=${records[i + 2]}
+    shown="\`${records[i + 1]}\` → \`$path\`"
     ((i += 2))
   fi
   # Binary files: `-` instead of line counts.
-  [[ $additions == - ]] && additions=0 deletions=0
+  if [[ $additions == - ]]; then
+    additions=0 deletions=0 counts='binary | binary'
+  else
+    counts="$additions | $deletions"
+  fi
   if [[ $lockfiles == *[[:space:]]"${path##*/}"[[:space:]]* ]]; then
     category=lockfiles
   else
@@ -124,6 +145,9 @@ for ((i = 0; i < ${#records[@]}; i++)); do
   files[$category]=$((files[$category] + 1))
   added[$category]=$((added[$category] + additions))
   deleted[$category]=$((deleted[$category] + deletions))
+  file_keys+=("${review_rank[$category]}"$'\t'"${#file_rows[@]}"$'\t'"$path")
+  # A `|` would end the table cell, even inside a code span.
+  file_rows+=("| ${shown//|/\\|} | $category | $counts |")
 done
 
 volume=0
@@ -141,4 +165,18 @@ if ((${#unclassified[@]} > 0)); then
   echo 'Unclassified files, to review as critical and to add to the map in scripts/review-map:'
   echo
   printf -- '- `%s`\n' "${unclassified[@]}"
+fi
+if $list_files; then
+  echo
+  echo '| File | Category | Added | Deleted |'
+  echo '| --- | --- | ---: | ---: |'
+  if ((${#file_keys[@]} > 0)); then
+    # LC_ALL=C: the order of the paths does not depend on the locale.
+    mapfile -d '' -t sorted_keys < <(printf '%s\0' "${file_keys[@]}" | LC_ALL=C sort -z -t $'\t' -k1,1n -k3)
+    wait $!
+    for key in "${sorted_keys[@]}"; do
+      index=${key#*$'\t'}
+      printf '%s\n' "${file_rows[${index%%$'\t'*}]}"
+    done
+  fi
 fi
