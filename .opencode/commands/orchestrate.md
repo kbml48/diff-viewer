@@ -15,8 +15,10 @@ Names (quote paths in commands): `<root>` = `git rev-parse --show-toplevel`; wor
 the repository, in `<root>/../$(basename <root>).worktrees/<number>-<slug>`; `opencode` is
 `command -v opencode`, or `~/.opencode/bin/opencode` (default install) when it is not on the `PATH`
 of your shell; `hc` (herdr-core) likewise, or `~/.local/bin/hc`; `<me>` = `gh api user --jq .login`;
-`<task>` = `$(basename <root>)-task-<n>` in lowercase, other characters than `a-z0-9-_` replaced by
-`-`, and the repository part cut so that it fits 32 characters (an `hc` name).
+`<task>` = `<repo>-<hash>-task-<n>`, an `hc` name: `<repo>` is `$(basename <root>)` in lowercase,
+other characters than `a-z0-9-_` replaced by `-`, leading `-` removed, cut so that the whole fits
+32 characters; `<hash>` is the first 6 characters of `printf '%s' "<root>" | sha1sum`, so that two
+clones with the same folder name never share a terminal or a session.
 
 Task sessions are opencode TUIs run by herdr-core, so that the human can see, open and answer them
 from the Herdr app (desktop or phone). Each one is the herdr-core terminal named `<task>`, running
@@ -122,10 +124,12 @@ session is running: the human is using it.
   1. without a `live` task session, or when it is `live` with the status `done` or `error` (`hc send`
      only types into an `idle` one): end it (`hc kill <task>`, only if it is `live`), remove its
      finished terminal if there is one (`hc rm <task>`, only if it exists: `not_found` from these two
-     is expected), then start it, which resumes `ses_<task>` with its context:
+     is expected), then start it, which resumes `ses_<task>` with its context (a human viewing a
+     `done` session in the app sees it restart; the context is kept):
      `hc run --bg --no-parent --name <task> --cwd "<dir>" -- opencode --session ses_<task>`
-     (`--no-parent`: if you run in an `hc` terminal, it would end with you), and wait until it is
-     ready: `hc wait <task> --timeout 120` must report the status `idle`. Never pass `--auto`:
+     (`--no-parent`: if you run in an `hc` terminal, it would end with you). Its status is `null`
+     until opencode reports one: poll `hc get <task>` every 2 seconds, for at most 120 seconds, until
+     it has a status, which must be `idle`. Never pass `--auto`:
      permission requests must reach the human. If one of these commands fails, the cause is likely
      the same for every task (herdr-core starts opencode with the `PATH` of the login shell, which
      must contain it): post on the issue `Orchestrateur : tâche bloquée (démarrage impossible).`
@@ -133,17 +137,18 @@ session is running: the human is using it.
   2. only if its status is `idle` (`working`, `blocked` or `null`: the human is using it, handle it
      as a **Listening ended** event instead), with the shell tool, `background: true`, no `timeout`
      (a background command has none unless one is given). `--if idle` refuses to type if the status
-     changed meanwhile, and `hc send` waits while the human has an unfinished draft:
+     changed meanwhile, `hc send` waits until the human has sent or cleared an unfinished draft, and
+     `--wait` then waits for the end of the turn this prompt started (checked by hand):
      `bash -c 'hc send <task> "Read .opencode/commands/task.md and follow it with the argument <n>." --if idle --wait --timeout 86400; hc get <task>' listen-<task>`.
      If `hc send` printed an error, the prompt was not typed: say so in the next comment or message.
 - **Listen** to a task session, with a background command (no `timeout`). `hc wait` ends as soon as
   the session is not `working` (`idle`, `done`, `blocked`, `error`, terminal ended), or after 24 hours
-  (`ended: false`); it returns at once while the session is `blocked` or has no status, so the
-  listener first polls until it is neither (the human answered, or opencode reported a status):
-  `bash -c 'while hc get <task> 2>/dev/null | node -e "let t = {}; try { t = JSON.parse(require(\"fs\").readFileSync(0, \"utf8\")); } catch {} process.exit(t.state === \"live\" && (!t.status || t.status.state === \"blocked\") ? 0 : 1)"; do sleep 15; done; hc wait <task> --timeout 86400 >/dev/null; hc get <task>' listen-<task>`.
+  (`ended: false`); it returns at once while the session is `blocked`, so the listener first polls
+  until the human answered:
+  `bash -c 'while hc get <task> 2>/dev/null | node -e "let t = {}; try { t = JSON.parse(require(\"fs\").readFileSync(0, \"utf8\")); } catch {} process.exit(t.state === \"live\" && t.status?.state === \"blocked\" ? 0 : 1)"; do sleep 15; done; hc wait <task> --timeout 86400 >/dev/null; hc get <task>' listen-<task>`.
 - **Listening ended** (a background `listen-<task>` command finished), by `hc get <task>`:
-  - `live`, status `working`, or `null` (tell the human that herdr-core cannot read the session):
-    listen to it;
+  - `live`, status `working`: listen to it;
+  - `live`, status `null` (opencode stopped reporting its state, so you cannot follow it): **blocked**;
   - `live`, status `blocked`: it asks the human a question or a permission. Never answer it
     yourself: never `hc send --force`, `hc keys` or `hc attach`. Post on the issue
     `Orchestrateur : tâche en attente (réponse attendue dans l'application Herdr, terminal <task>).`
