@@ -71,7 +71,7 @@ public class CheckCommandTests
     }
 
     [Fact]
-    public void RealProcessSucceedsOnARepositoryWithTheEmptyRegistry()
+    public void RealProcessRunsTheRegisteredAnalysesAndPrintsTheVerdict()
     {
         using var repo = new TestRepo();
         repo.WriteFile("a.txt", "a\n");
@@ -82,8 +82,12 @@ public class CheckCommandTests
 
         var (exitCode, output, error) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
 
+        // Only the lines this test depends on: each analysis added to the registry adds its own.
+        var lines = output.ReplaceLineEndings("\n").Split('\n');
         Assert.Equal(ExitCodes.Success, exitCode);
-        Assert.Equal("Reviewing feature against main.\nVerdict: pass\n", output.ReplaceLineEndings("\n"));
+        Assert.Equal("Reviewing feature against main.", lines[0]);
+        Assert.Contains("INFO [volume] 1 changed lines (lockfiles excluded): comfortable review (≤ 200).", lines);
+        Assert.Equal(["Verdict: pass", ""], lines[^2..]);
         Assert.Empty(error);
     }
 

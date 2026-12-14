@@ -1,3 +1,4 @@
+using Diffview.Analyses.Volume;
 using Diffview.Model;
 
 namespace Diffview.Analyses;
@@ -8,5 +9,6 @@ internal static class Registry
 {
     public static IReadOnlyList<IAnalysis> All { get; } =
     [
+        new VolumeAnalysis(),
     ];
 }
