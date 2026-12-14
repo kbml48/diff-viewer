@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <PackageReference Include="System.CommandLine" />
+    <PackageReference Include="YamlDotNet" />
   </ItemGroup>
 
   <!-- Embedded so that the single-file binary needs no file next to it. -->

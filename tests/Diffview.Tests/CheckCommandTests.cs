@@ -10,6 +10,10 @@ public class CheckCommandTests
     private static readonly Review _review = new(
         new ReviewRange("feature", "b", "main", "a", "a", "/common"), [], [], new NoFiles());
 
+    // A .diffview.yml without problem, so that the base passes the config analysis.
+    private const string ValidConfig =
+        "version: 1\nsteps:\n  format: f\n  build: b\n  static-analysis: s\n  test: t\n  security-scan: c\n";
+
     private sealed class NoFiles : IRepositoryReader
     {
         public string? ReadFileAt(string sha, string path) => null;
@@ -75,6 +79,7 @@ public class CheckCommandTests
     {
         using var repo = new TestRepo();
         repo.WriteFile("a.txt", "a\n");
+        repo.WriteFile(".diffview.yml", ValidConfig);
         repo.Commit("Add a file", "Commit of main.");
         repo.CreateBranch("feature");
         repo.WriteFile("b.txt", "b\n");
@@ -92,6 +97,42 @@ public class CheckCommandTests
     }
 
     [Fact]
+    public void RealProcessFlagsAControlFileWithoutFailing()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("Add a file", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile(".diffview.yml", "version: 1\n");
+        // The body cites the file, as the flagged-files-cited analysis requires.
+        repo.Commit("chore: add the configuration", "Adds .diffview.yml.");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains(
+            "STRONG WARNING [flagged-files] .diffview.yml: Control file (diffview configuration).\n",
+            output.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealProcessFailsOnAnUncitedFlaggedFile()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("Add a file", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("Dockerfile", "FROM scratch\n");
+        repo.Commit("build: add the container image", "Commit of the branch.");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.CheckFailed, exitCode);
+        Assert.Contains("FAILURE [flagged-files-cited] Dockerfile: Flagged file not cited", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RealProcessFailsOnAVagueCommitOfTheBranch()
     {
         using var repo = new TestRepo();
@@ -105,6 +146,22 @@ public class CheckCommandTests
 
         Assert.Equal(ExitCodes.CheckFailed, exitCode);
         Assert.Contains($"FAILURE [readability] {sha[..7]} \"fix: wip\": the summary ", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealProcessFailsOnAStepStillTodoInTheConfigurationOfTheBase()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile(".diffview.yml", ValidConfig.Replace("build: b", "build: TODO", StringComparison.Ordinal));
+        repo.Commit("Add the configuration", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("b.txt", "b\n");
+        repo.Commit("feat: add another file", "Commit of the branch.");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.CheckFailed, exitCode);
+        Assert.Contains("FAILURE [config] .diffview.yml: step 'build' is not configured\n", output.ReplaceLineEndings("\n"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -149,6 +206,7 @@ public class CheckCommandTests
     {
         using var repo = new TestRepo();
         repo.WriteFile("a.txt", "a\n");
+        repo.WriteFile(".diffview.yml", ValidConfig);
         repo.Commit("Add a file", "Commit of main.");
         repo.CreateBranch("feature");
         repo.WriteFile("b.txt", "b\n");
