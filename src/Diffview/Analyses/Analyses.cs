@@ -8,5 +8,6 @@ internal static class Registry
 {
     public static IReadOnlyList<IAnalysis> All { get; } =
     [
+        new Readability.ReadabilityAnalysis(),
     ];
 }
