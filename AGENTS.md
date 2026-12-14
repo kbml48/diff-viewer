@@ -84,7 +84,8 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   in it. It then watches each PR, relaunches a task session once per cause (conflict, failing check),
   reports a task waiting for the human or blocked in a comment on its issue, and removes the
   herdr-core terminal, the worktree, the task sessions and the branch after the merge. It rebuilds
-  its state from Git, GitHub and herdr-core and compacts its context after each cycle. A blocked
+  its state from Git, GitHub and herdr-core in one call (`scripts/orchestrator-state`, run from
+  `main`) and compacts its context every 10 of those calls, not after each cycle. A blocked
   task stays blocked: resume its session by hand, or end its terminal (`hc kill <task>`, then
   `hc rm <task>`, `<task>` as defined in the task session below) and delete its task sessions
   (`ses_<task>` and the others of its worktree: `opencode session delete <session id>`;
@@ -97,7 +98,7 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
 - Task session (`/task <issue number>`): an opencode TUI that the orchestrator starts in the
   worktree, as the herdr-core terminal `<task>` running the opencode session `ses_<task>`, where
   `<task>` is `<repo>-<hash>-task-<n>`, `<hash>` coming from the clone's path (rule in
-  `.opencode/commands/orchestrate.md`), with an empty context and only the issue number. It
+  `scripts/orchestrator-state`, which prints it), with an empty context and only the issue number. It
   implements the issue, then follows `/finish` up to the PR. It never creates a branch or touches
   `main`, and resolves conflicts by merging `origin/main`: a rebase would need a force push. Such a
   PR can only be squash-merged. The human can open it from the Herdr app at any time, read it and

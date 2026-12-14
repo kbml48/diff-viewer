@@ -1,0 +1,161 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
+using Diffview.Tests.Git;
+
+namespace Diffview.Tests.Scripts;
+
+// Runs the real scripts/orchestrator-state with node on a temporary main clone and its worktrees.
+// GitHub and herdr-core are fake `gh` and `hc` commands placed first on the PATH: they answer the
+// calls of the script with fixed data, already filtered by `--jq` as the real `gh` would.
+public sealed class OrchestratorStateScriptTests : IDisposable
+{
+    // bash: the echo of dash would turn the `\n` of the JSON strings into line breaks.
+    private const string FakeGh = """
+        #!/usr/bin/env bash
+        case "$*" in
+          "api user "*) echo me ;;
+          "pr list --state open "*) echo '[{"url":"u20","headRefName":"fix/8-other","isCrossRepository":false},
+            {"url":"u22","headRefName":"feat/7-thing"}, {"url":"u21","headRefName":"feat/9-fork","isCrossRepository":true}]' ;;
+          "pr list --head feat/7-thing "*) echo '[{"url":"u22","state":"OPEN","createdAt":"2026-02"},
+            {"url":"u19","state":"CLOSED","createdAt":"2026-01"}]' ;;
+          "issue view 7 "*) echo '["Orchestrateur : tâche bloquée (démarrage impossible).", "Orchestrateur : tâche démarrée (b).",
+            "Orchestrateur : relance de la session de tâche (checks en échec)."]' ;;
+          *) echo "unexpected: gh $*" >&2; exit 1 ;;
+        esac
+        """;
+
+    private const string FakeHc = """
+        #!/bin/sh
+        case "$*" in
+          "server status") echo '{}' ;;
+          "get "*-task-7) echo '{"state":"live","status":{"state":"idle"}}' ;;
+          "get "*) echo '{"error":{"kind":"not_found"}}' >&2; exit 3 ;;
+          *) echo "unexpected: hc $*" >&2; exit 1 ;;
+        esac
+        """;
+
+    private readonly TestRepo _repo = new();
+    private readonly string _fakeBin = Path.Combine(TestRepo.TestsRoot, Guid.NewGuid().ToString("N"));
+
+    public OrchestratorStateScriptTests()
+    {
+        // The orchestrator runs where herdr-core runs, not on Windows; each test skips itself there.
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+        _repo.WriteFile(".opencode/commands/orchestrate.md", "rules\n");
+        _repo.Commit("chore: initial commit", "The rules read from origin/main.");
+        // The clone is its own origin: `origin/main` exists without a network.
+        _repo.Git.Run("remote", "add", "origin", _repo.RepositoryPath);
+        _repo.Git.Run("fetch", "origin");
+        Directory.CreateDirectory(_fakeBin);
+        File.WriteAllText(Path.Combine(_fakeBin, "gh"), FakeGh + "\n");
+        File.WriteAllText(Path.Combine(_fakeBin, "hc"), FakeHc + "\n");
+        File.SetUnixFileMode(Path.Combine(_fakeBin, "gh"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        File.SetUnixFileMode(Path.Combine(_fakeBin, "hc"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
+    }
+
+    public void Dispose()
+    {
+        _repo.Dispose();
+        if (Directory.Exists(_fakeBin))
+        {
+            Directory.Delete(_fakeBin, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void PrintsTheIssuesInProgressAndTheOwnTasks()
+    {
+        var root = _repo.Git.Run("rev-parse", "--show-toplevel").Trim();
+        // An own task (worktree in <root>/../repo.worktrees) and an issue in progress in another checkout.
+        var ownDir = Path.Combine(Path.GetDirectoryName(root)!, "repo.worktrees", "7-thing");
+        _repo.Git.Run("worktree", "add", "-b", "feat/7-thing", ownDir);
+        _repo.Git.Run("branch", "fix/8-other");
+        // SHA-1 only names the terminal of a clone (the rule of the script), it protects nothing.
+#pragma warning disable CA5350
+        var hash = Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(root)))[..6];
+#pragma warning restore CA5350
+
+        var (exitCode, output) = RunState(root);
+
+        Assert.True(exitCode == 0, output);
+        Assert.Equal(
+            $"""
+            compact: no
+            rules: read them again from main
+            start-blocked: no
+            slots: 2 of 3
+            issue #7 own branch=feat/7-thing dir={ownDir}
+              task=repo-{hash}-task-7 session=live/idle running=no listened=no
+              pr=OPEN u22 watched=no
+              blocked=no relaunches=checks en échec
+              last-comment=Orchestrateur : relance de la session de tâche (checks en échec).
+            issue #8 not-own branch=fix/8-other dir=-
+              task=repo-{hash}-task-8 session=none running=no listened=no
+
+            """.ReplaceLineEndings("\n"),
+            output);
+    }
+
+    [Fact]
+    public void AsksForACompactionEveryTenCallsThenToReadTheRulesAgain()
+    {
+        var root = _repo.Git.Run("rev-parse", "--show-toplevel").Trim();
+
+        var heads = Enumerable.Range(0, 11)
+            .Select(_ => string.Join(" | ", RunState(root).Output.Split('\n').Take(2)))
+            .ToList();
+
+        Assert.Equal("compact: no | rules: read them again from main", heads[0]);
+        Assert.All(heads[1..9], head => Assert.Equal("compact: no | rules: unchanged", head));
+        Assert.Equal("compact: yes | rules: unchanged", heads[9]);
+        Assert.Equal("compact: no | rules: read them again from main", heads[10]);
+    }
+
+    [Fact]
+    public void FailsOutsideTheMainClone()
+    {
+        var worktree = _repo.AddWorktree("feat/7-thing");
+
+        var (exitCode, output) = RunState(worktree);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("error: not the main clone: run the orchestrator from the main clone\n", output);
+    }
+
+    // The test project copies scripts/orchestrator-state next to its binaries (Diffview.Tests.csproj).
+    private (int ExitCode, string Output) RunState(string directory)
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The orchestrator does not run on Windows (herdr-core).");
+        var startInfo = new ProcessStartInfo("node")
+        {
+            WorkingDirectory = directory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+        };
+        startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "scripts", "orchestrator-state"));
+        foreach (var (name, value) in _repo.IsolatedEnvironment)
+        {
+            startInfo.Environment[name] = value;
+        }
+        startInfo.Environment.Remove("GIT_DIR");
+        startInfo.Environment.Remove("GIT_WORK_TREE");
+        startInfo.Environment.Remove("GIT_INDEX_FILE");
+        startInfo.Environment["PATH"] = _fakeBin + Path.PathSeparator + Environment.GetEnvironmentVariable("PATH");
+
+        using var process = Process.Start(startInfo)!;
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        if (!process.WaitForExit(TimeSpan.FromMinutes(1)))
+        {
+            process.Kill(entireProcessTree: true);
+            Assert.Fail("scripts/orchestrator-state did not exit within one minute.");
+        }
+        return (process.ExitCode, output + error.Result);
+    }
+}

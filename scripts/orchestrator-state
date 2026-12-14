@@ -1,0 +1,134 @@
+#!/usr/bin/env node
+// State of the orchestrator (.opencode/commands/orchestrate.md, "State"), rebuilt from Git, GitHub,
+// herdr-core and the running processes in a single call, so that a cycle costs one tool call instead
+// of one per source. It runs the hc check, only writes its call counter, and prints a compact summary
+// on stdout: numbers, names and states, never the text of an issue or a session. On a failure it
+// prints `error: <cause>` and exits non-zero: the orchestrator stops and tells the human.
+//
+// Usage, from the main clone, with the version of `main` like the rules:
+//   git fetch --prune origin && git show origin/main:scripts/orchestrator-state | node -
+// Requires Node.js, git, gh and hc (on the PATH, or at the default ~/.local/bin/hc).
+'use strict';
+const { spawnSync } = require('node:child_process');
+const { createHash } = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+
+// The context of the orchestrator is compacted after every COMPACT_EVERY state calls of a clone.
+const COMPACT_EVERY = 10;
+const SLOTS = 3;
+const RULES = '.opencode/commands/orchestrate.md';
+
+function fail(cause) {
+  console.log(`error: ${cause}`);
+  process.exit(1);
+}
+
+function run(command, args, allowFailure = false) {
+  const result = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+  if (result.error) fail(`${command}: ${result.error.message}`);
+  if (result.status !== 0 && !allowFailure) fail(`${command} ${args.join(' ')}: ${result.stderr.trim()}`);
+  return result;
+}
+const text = (command, args) => run(command, args).stdout.trim();
+const lines = (command, args) => text(command, args).split('\n').filter(Boolean);
+
+const hc = run('sh', ['-c', 'command -v hc'], true).stdout.trim() || path.join(os.homedir(), '.local/bin/hc');
+
+// `<repo>-<hash>-task-<n>`: the hc terminal name, and `ses_<task>` the opencode session of the task.
+function taskName(root, issue) {
+  const suffix = `-${createHash('sha1').update(root).digest('hex').slice(0, 6)}-task-${issue}`;
+  const repo = path.basename(root).toLowerCase().replace(/[^a-z0-9_-]/g, '-').replace(/^-+/, '');
+  return repo.slice(0, 32 - suffix.length) + suffix;
+}
+
+const gitDir = text('git', ['rev-parse', '--path-format=absolute', '--git-dir']);
+const commonDir = text('git', ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+if (gitDir !== commonDir) fail('not the main clone: run the orchestrator from the main clone');
+if (run(hc, ['server', 'status'], true).status !== 0) fail('herdr-core is not reachable (hc server status)');
+const root = text('git', ['rev-parse', '--show-toplevel']);
+const ownDir = path.join(path.dirname(root), `${path.basename(root)}.worktrees`);
+const me = text('gh', ['api', 'user', '--jq', '.login']);
+
+// Compaction rhythm and rules changes, counted per clone.
+const counterFile = path.join(commonDir, 'orchestrator', 'state.json');
+let counter = { calls: 0, rules: null };
+if (fs.existsSync(counterFile)) counter = JSON.parse(fs.readFileSync(counterFile, 'utf8'));
+const rules = text('git', ['rev-parse', `origin/main:${RULES}`]);
+const compact = (counter.calls + 1) % COMPACT_EVERY === 0;
+console.log(`compact: ${compact ? 'yes' : 'no'}`);
+console.log(`rules: ${counter.rules === rules ? 'unchanged' : 'read them again from main'}`);
+// After a compaction, the next call asks to read the rules again.
+counter = { calls: counter.calls + 1, rules: compact ? null : rules };
+fs.mkdirSync(path.dirname(counterFile), { recursive: true });
+fs.writeFileSync(counterFile, JSON.stringify(counter));
+
+// Issues in progress: a branch `<type>/<n>-<slug>` locally or as the head of an open PR of this
+// repository, or a worktree `<n>-<slug>`; own tasks are the worktrees under ownDir.
+const issues = new Map();
+const issue = (n) => issues.get(n) ?? issues.set(n, { n }).get(n);
+const branchIssue = (branch) => /^[a-z]+\/(\d+)-/.exec(branch)?.[1];
+for (const branch of lines('git', ['branch', '--format=%(refname:short)'])) {
+  if (branchIssue(branch)) issue(branchIssue(branch)).branch = branch;
+}
+const openPrs = JSON.parse(text('gh', ['pr', 'list', '--state', 'open', '--limit', '200',
+  '--json', 'number,url,headRefName,isCrossRepository'])).filter((pr) => !pr.isCrossRepository);
+for (const pr of openPrs) {
+  if (branchIssue(pr.headRefName)) Object.assign(issue(branchIssue(pr.headRefName)), { branch: pr.headRefName, openPr: pr });
+}
+for (const block of text('git', ['worktree', 'list', '--porcelain']).split('\n\n')) {
+  const dir = /^worktree (.*)$/m.exec(block)[1];
+  const n = /^(\d+)-/.exec(path.basename(dir))?.[1];
+  if (!n || dir === root) continue;
+  const entry = Object.assign(issue(n), { dir, own: path.dirname(dir) === ownDir });
+  const branch = /^branch refs\/heads\/(.*)$/m.exec(block)?.[1];
+  if (branch) entry.branch = branch;
+}
+
+let slots = 0;
+let startBlocked = false;
+const report = [];
+for (const entry of [...issues.values()].sort((a, b) => a.n - b.n)) {
+  const task = taskName(root, entry.n);
+  const get = run(hc, ['get', task], true);
+  let session = 'none';
+  let running = false;
+  if (get.status === 0) {
+    const terminal = JSON.parse(get.stdout);
+    const status = terminal.status?.state ?? 'null';
+    session = `${terminal.state}/${status}`;
+    running = terminal.state === 'live' && ['working', 'blocked', 'null'].includes(status);
+  } else {
+    let kind;
+    try { kind = JSON.parse(get.stderr).error?.kind; } catch { /* not hc JSON: an unexpected failure */ }
+    if (kind !== 'not_found') fail(`hc get ${task}: ${get.stderr.trim()}`);
+  }
+  const listened = run('pgrep', ['-af', `[l]isten-${task}$`], true).status === 0;
+  const watched = run('pgrep', ['-af', `[w]atch-pr-${entry.n}$`], true).status === 0;
+  if (entry.openPr || running || listened) slots++;
+  const out = [`issue #${entry.n} ${entry.own ? 'own' : 'not-own'} branch=${entry.branch ?? '-'} dir=${entry.dir ?? '-'}`,
+    `  task=${task} session=${session} running=${running ? 'yes' : 'no'} listened=${listened ? 'yes' : 'no'}`];
+  if (entry.own && entry.branch) {
+    const prs = JSON.parse(text('gh', ['pr', 'list', '--head', entry.branch, '--state', 'all',
+      '--json', 'url,state,createdAt,isCrossRepository'])).filter((pr) => !pr.isCrossRepository);
+    const pr = prs.sort((a, b) => (a.createdAt > b.createdAt) - (a.createdAt < b.createdAt)).pop();
+    out.push(`  pr=${pr ? `${pr.state} ${pr.url}` : 'none'} watched=${watched ? 'yes' : 'no'}`);
+  }
+  if (entry.own) {
+    const comments = JSON.parse(text('gh', ['issue', 'view', entry.n, '--json', 'comments', '--jq',
+      `[.comments[] | select(.author.login == "${me}") | .body | split("\\n")[0] | select(startswith("Orchestrateur :"))]`]));
+    const lastStart = comments.findLastIndex((c) => c.startsWith('Orchestrateur : tâche démarrée'));
+    const lastBlock = comments.findLastIndex((c) => c.startsWith('Orchestrateur : tâche bloquée'));
+    const relaunches = comments.slice(lastStart + 1)
+      .map((c) => /^Orchestrateur : relance de la session de tâche \((.*)\)/.exec(c)?.[1]).filter(Boolean);
+    if (comments.at(-1)?.startsWith('Orchestrateur : tâche bloquée (démarrage impossible)')) startBlocked = true;
+    out.push(`  blocked=${lastBlock > lastStart ? 'yes' : 'no'} relaunches=${relaunches.join(', ') || 'none'}`,
+      `  last-comment=${comments.at(-1) ?? 'none'}`);
+  }
+  report.push(...out);
+}
+
+console.log(`start-blocked: ${startBlocked ? 'yes' : 'no'}`);
+console.log(`slots: ${slots} of ${SLOTS}`);
+console.log(report.join('\n'));
