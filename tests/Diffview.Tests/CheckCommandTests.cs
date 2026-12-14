@@ -100,12 +100,13 @@ public class CheckCommandTests
     public void RealProcessFlagsAControlFileWithoutFailing()
     {
         using var repo = new TestRepo();
-        repo.WriteFile("a.txt", "a\n");
-        repo.Commit("Add a file", "Commit of main.");
+        // A valid configuration at the base, so that the config analysis passes.
+        repo.WriteFile(".diffview.yml", ValidConfig);
+        repo.Commit("Add the configuration", "Commit of main.");
         repo.CreateBranch("feature");
-        repo.WriteFile(".diffview.yml", "version: 1\n");
+        repo.WriteFile(".diffview.yml", ValidConfig.Replace("build: b", "build: b2", StringComparison.Ordinal));
         // The body cites the file, as the flagged-files-cited analysis requires.
-        repo.Commit("chore: add the configuration", "Adds .diffview.yml.");
+        repo.Commit("chore: change the build command", "Changes .diffview.yml.");
 
         var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
 
