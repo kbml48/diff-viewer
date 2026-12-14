@@ -6,7 +6,8 @@ namespace Diffview.Analyses.Readability;
 
 // The commit message rules of SPEC-V1.md ("Contrôles de lisibilité"): title format, summary not vague, body
 // present. Each broken rule is one Failure per commit; the fourth rule (flagged files cited) is FlaggedFilesCited.
-// Same rules as scripts/check-commit-msg, which the CI and the commit-msg hook run until diffview replaces it.
+// Same rules as scripts/check-commit-msg, which the CI and the commit-msg hook run until diffview replaces it,
+// except where Commit differs from the script (multi-line title, trailer detection): issue #132.
 internal sealed class ReadabilityAnalysis : IAnalysis
 {
     // The standard lists of the contract (ARCHITECTURE.md, invariant 6): defined here only.
@@ -16,11 +17,11 @@ internal sealed class ReadabilityAnalysis : IAnalysis
     public static IReadOnlyList<string> VagueSummaries { get; } =
         ["fix", "fixes", "wip", "update", "updates", "changes", "misc", "cleanup", "tmp", "test"];
 
-    // Declared after CommitTypes, so initialized after it. Case-sensitive like the script: "Feat: ..." is not a
-    // valid type. \z, not $, which also matches before a final "\n".
-    private static readonly Regex _titlePattern = new(
+    // Built on first use, so it never depends on the declaration order of the static members. Case-sensitive like
+    // the script: "Feat: ..." is not a valid type. \z, not $, which also matches before a final "\n".
+    private static readonly Lazy<Regex> _titlePattern = new(() => new Regex(
         $@"\A({string.Join('|', CommitTypes.Select(Regex.Escape))})(\([^()]+\))?: (?<summary>.+)\z",
-        RegexOptions.CultureInvariant);
+        RegexOptions.CultureInvariant));
 
     private const int MinimumSummaryWords = 3;
     private const int ShortShaLength = 7;
@@ -33,7 +34,7 @@ internal sealed class ReadabilityAnalysis : IAnalysis
     private static IEnumerable<Finding> Check(Commit commit)
     {
         var label = $"{commit.Sha[..Math.Min(ShortShaLength, commit.Sha.Length)]} \"{commit.Title}\"";
-        var title = _titlePattern.Match(commit.Title);
+        var title = _titlePattern.Value.Match(commit.Title);
         if (!title.Success)
         {
             // Without a valid title there is no summary to judge: the summary rule is not reported on top.

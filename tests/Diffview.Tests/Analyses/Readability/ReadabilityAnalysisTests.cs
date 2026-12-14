@@ -25,7 +25,9 @@ public class ReadabilityAnalysisTests
     // The start of a message up to the rule it reports: '<short sha> "<title>": the <rule>'.
     private static string MessageUpToRule(Finding finding)
     {
-        var ruleStart = finding.Message.IndexOf("\": the ", StringComparison.Ordinal) + "\": the ".Length;
+        var marker = finding.Message.IndexOf("\": the ", StringComparison.Ordinal);
+        Assert.True(marker >= 0, $"No rule in the message '{finding.Message}'.");
+        var ruleStart = marker + "\": the ".Length;
         return finding.Message[..ruleStart] + finding.Message[ruleStart..].Split(' ')[0];
     }
 
