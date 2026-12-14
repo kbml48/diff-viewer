@@ -17,6 +17,10 @@
   <ItemGroup>
     <None Include="../../src/Diffview/Report/report.schema.json" Link="report.schema.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- The init tests compare the created files with the repository templates they are embedded from. -->
+  <ItemGroup>
+    <None Include="../../templates/diffview.yml" Link="templates/diffview.yml" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Diffview/Diffview.csproj" />
   </ItemGroup>
