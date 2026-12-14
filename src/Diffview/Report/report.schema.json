@@ -26,16 +26,34 @@
       "minLength": 1
     },
     "steps": {
-      "description": "Contract steps that ran, each at most once. Steps marked `skip` in .diffview.yml are left out.",
+      "description": "Contract steps that ran, each at most once. Steps marked `skip` in .diffview.yml are left out; `code-review` can never be skipped, so it is required.",
       "type": "array",
       "items": { "$ref": "#/$defs/step" },
       "allOf": [
-        { "contains": { "properties": { "name": { "const": "format" } } }, "minContains": 0, "maxContains": 1 },
-        { "contains": { "properties": { "name": { "const": "build" } } }, "minContains": 0, "maxContains": 1 },
-        { "contains": { "properties": { "name": { "const": "static-analysis" } } }, "minContains": 0, "maxContains": 1 },
-        { "contains": { "properties": { "name": { "const": "test" } } }, "minContains": 0, "maxContains": 1 },
-        { "contains": { "properties": { "name": { "const": "security-scan" } } }, "minContains": 0, "maxContains": 1 },
-        { "contains": { "properties": { "name": { "const": "code-review" } } }, "minContains": 0, "maxContains": 1 }
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "format" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "build" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "static-analysis" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "test" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "security-scan" } } },
+          "minContains": 0, "maxContains": 1
+        },
+        {
+          "contains": { "type": "object", "required": ["name"], "properties": { "name": { "const": "code-review" } } },
+          "maxContains": 1
+        }
       ]
     }
   },
