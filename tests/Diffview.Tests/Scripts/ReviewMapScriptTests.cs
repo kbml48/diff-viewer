@@ -68,6 +68,84 @@ public sealed class ReviewMapScriptTests : IDisposable
     }
 
     [Fact]
+    public void ListsEveryFileInReviewOrderWithFiles()
+    {
+        _repo.WriteFile("README.md", "# Title\n");
+        _repo.WriteFile("src/Diffview/Output/Old.cs", "one\ntwo\nthree\nfour\nfive\n");
+        _repo.Commit("chore: initial commit", "Base of the branch.");
+        _repo.CreateBranch("feature");
+        _repo.WriteFile("web/package-lock.json", "{}\n{}\n");
+        _repo.WriteFile("README.md", "# Title\nMore.\n");
+        _repo.WriteFile("tests/Diffview.Tests/Fixtures/Helper.cs", "a\n");
+        _repo.WriteFile("tests/Diffview.Tests/FooTests.cs", "a\nb\n");
+        _repo.WriteFile("web/src/App.tsx", "a\n");
+        File.WriteAllBytes(Path.Combine(_repo.RepositoryPath, "logo.png"), [0, 1, 2]);
+        _repo.WriteFile("src/Diffview/Git/Reader.cs", "a\nb\nc\n");
+        // A rename is shown with both paths and classified by its new one.
+        _repo.Git.Run("mv", "src/Diffview/Output/Old.cs", "src/Diffview/Git/Renamed.cs");
+        _repo.WriteFile("src/Diffview/Git/Renamed.cs", "one\ntwo\nTHREE\nfour\nfive\n");
+        _repo.Commit("feat: change one file per category", "Input of the review map.");
+        // `|` is not allowed in a Windows file name: the file only exists in the index, and Git for
+        // Windows only accepts such a path there with core.protectNTFS off (on by default).
+        _repo.Git.Run("config", "core.protectNTFS", "false");
+        var blob = _repo.Git.Run("hash-object", "-w", "README.md").Trim();
+        _repo.Git.Run("update-index", "--add", "--cacheinfo", $"100644,{blob},tools/a|b.txt");
+        _repo.Git.Run("commit", "--message", "chore: add a file", "--message", "Its path needs escaping.");
+
+        var (exitCode, output, error) = RunReviewMap("--files", "main");
+
+        Assert.True(exitCode == 0, error);
+        // The output without --files comes first, unchanged.
+        var (_, summary, _) = RunReviewMap("main");
+        Assert.StartsWith(summary, output, StringComparison.Ordinal);
+        Assert.Equal(
+            """
+
+            | File | Category | Added | Deleted |
+            | --- | --- | ---: | ---: |
+            | `src/Diffview/Git/Reader.cs` | critical | 3 | 0 |
+            | `src/Diffview/Output/Old.cs` → `src/Diffview/Git/Renamed.cs` | critical | 1 | 1 |
+            | `logo.png` | unclassified | binary | binary |
+            | `tools/a\|b.txt` | unclassified | 2 | 0 |
+            | `web/src/App.tsx` | production | 1 | 0 |
+            | `tests/Diffview.Tests/FooTests.cs` | test | 2 | 0 |
+            | `tests/Diffview.Tests/Fixtures/Helper.cs` | fixture | 1 | 0 |
+            | `README.md` | docs-config | 1 | 0 |
+            | `web/package-lock.json` | lockfiles | 2 | 0 |
+
+            """.ReplaceLineEndings("\n"),
+            output[summary.Length..]);
+    }
+
+    [Fact]
+    public void ListsNoFileWhenTheBranchHasNoChange()
+    {
+        _repo.WriteFile("README.md", "# Title\n");
+        _repo.Commit("chore: initial commit", "Nothing changes after it.");
+
+        var (exitCode, output, error) = RunReviewMap("--files", "main");
+
+        Assert.True(exitCode == 0, error);
+        Assert.EndsWith(
+            "Volume (lockfiles excluded): 0 changed lines.\n\n| File | Category | Added | Deleted |\n| --- | --- | ---: | ---: |\n",
+            output,
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RejectsAnArgumentAfterTheBase()
+    {
+        _repo.WriteFile("README.md", "# Title\n");
+        _repo.Commit("chore: initial commit", "Something to compare with.");
+
+        var (exitCode, output, error) = RunReviewMap("main", "--files");
+
+        Assert.Equal(2, exitCode);
+        Assert.Empty(output);
+        Assert.Contains("usage: scripts/review-map [--files] [base]", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FailsWhenTheBaseDoesNotExist()
     {
         _repo.WriteFile("README.md", "# Title\n");
@@ -81,7 +159,7 @@ public sealed class ReviewMapScriptTests : IDisposable
     }
 
     // The test project copies scripts/review-map next to its binaries (Diffview.Tests.csproj).
-    private (int ExitCode, string Output, string Error) RunReviewMap(string baseBranch)
+    private (int ExitCode, string Output, string Error) RunReviewMap(params string[] arguments)
     {
         var startInfo = new ProcessStartInfo(BashPath())
         {
@@ -89,9 +167,14 @@ public sealed class ReviewMapScriptTests : IDisposable
             UseShellExecute = false,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            // The arrow of a renamed file is UTF-8, whatever the console code page on Windows.
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
         };
         startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "scripts", "review-map"));
-        startInfo.ArgumentList.Add(baseBranch);
+        foreach (var argument in arguments)
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
         // Git ignores the machine configuration and finds the test repository, not one named by the
         // environment (a Git hook running the tests sets GIT_DIR).
         foreach (var (name, value) in _repo.IsolatedEnvironment)

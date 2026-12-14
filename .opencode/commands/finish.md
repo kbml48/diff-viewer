@@ -34,9 +34,11 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
    - body: `.github/pull_request_template.md`, every section filled in its order, its comments
      removed, `Closes #<number>` completed. In particular:
      - "Approach" names the file and the type/function (or the section, for docs) of each step;
-     - "Files changed" lists every file of `git diff --name-only origin/main...HEAD` (lockfiles and
-       trivial edits may share a row);
-     - "Review map and volume" contains the output of `scripts/review-map` run on the final commit;
+     - "Files changed" comes from the `--files` table of `scripts/review-map --files` run on the
+       final commit: same files, same order, same "Category"; add the "What changed" column
+       (lockfiles and trivial edits may share a row, placed where their files are, with their category);
+     - "Review map and volume" contains the rest of that output (the table by category, the volume
+       and the unclassified files);
      - "Verification" gives the result of each step, the steps not available yet, the review
        verdict and the findings left as is, and ends with the report path, `<sha>` replaced by the full sha
        (keep the `$(git rev-parse --git-common-dir)` form: no local path in the PR).

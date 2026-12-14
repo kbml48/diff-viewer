@@ -168,7 +168,9 @@ Where reviewers of diffview's own PRs should focus. `critical` here means diffvi
 the verdict, exit codes or security; it is unrelated to the "critical points" diffview flags in the
 repositories it reviews. The review map and the architecture tests (Q1) use these categories.
 The patterns are defined once, in `scripts/review-map`, which prints the review map of a branch
-(categories, files, lines) for its pull request; the table below explains them: change both together.
+(categories, files, lines) for its pull request, and with `--files` one row per file in review order
+(critical, unclassified, production, test, fixture, docs-config, lockfiles); the table below explains
+the patterns: change both together.
 Patterns are relative to the repository root (a pattern without `/` matches the file name at any depth;
 the syntax is described in the script). Rows are read in order and the **first matching row wins**;
 a path matching no row is `unclassified`: the review map lists it apart, and it is reviewed as critical
