@@ -107,8 +107,8 @@ environment error.
 
 ## Invariants
 
-1. **`GitRunner` is the only access to Git.** No other class starts `git` or reads `.git` internals except
-   files under `GitCommonDir/diffview/` through `IRepositoryReader`. Only `Diffview.Git` starts processes,
+1. **`GitRunner` is the only access to Git.** No other class starts `git` or reads `.git` internals. The one
+   direct file read is the Git implementation of `IRepositoryReader`, for files under `GitCommonDir/diffview/`. Only `Diffview.Git` starts processes,
    with one named exception: opening the browser in `Diffview.Server` (T20).
 2. **diffview is read-only** on the reviewed repository, except `init`, which only writes `.diffview.yml`,
    `AGENTS.md` and `CLAUDE.md`. It never runs the repository's code (`GitRunner` options), except Git
@@ -118,8 +118,8 @@ environment error.
 4. **Analyses are independent**: each one reads only the `Review`, never another analysis or its result.
    Named exceptions: `Split` reuses the volume computation of `Volume` (T8), `FlaggedFilesCited` reuses the
    classification of `FlaggedFiles` (T11). Code shared more widely moves to `Model`, `Git` or `Config`.
-5. **Dependencies follow the flow**: `Git` depends on nothing of diffview; `Model` on `Git`; `Config` and
-   `Report` on `Git`; `Analyses` on `Model`, `Git`, `Config`, `Report`; `Output` on those; `Server` on
+5. **Dependencies follow the flow**: `Git` depends on nothing of diffview; `Model` on `Git`; `Config` on `Git`;
+   `Report` on `Git` and `Config` (the template lists the required steps); `Analyses` on `Model`, `Git`, `Config`, `Report`; `Output` on those; `Server` on
    `Output` and below; the CLI on everything. Nothing depends on the CLI or the server (checked on type references: the CLI
    lives in the root namespace `Diffview`, visible everywhere without `using`).
 6. **One definition per standard list**: lockfiles (`Git`, T4), control files and critical points
@@ -129,11 +129,19 @@ environment error.
 
 ## Criticality map
 
-`critical`: influences the verdict, exit codes or security. The review map (Q3) and the architecture
-tests (Q1) use these categories. Paths not listed are `unclassified`.
+Where reviewers of diffview's own PRs should focus. `critical` here means diffview code that influences
+the verdict, exit codes or security; it is unrelated to the "critical points" diffview flags in the
+repositories it reviews. The review map (Q3) and the architecture tests (Q1) use these categories.
+Rows are read in order and the **first matching row wins**; a path matching no row is `unclassified`.
 
 | Path | Category | Reason |
 |---|---|---|
+| `tests/Diffview.Tests/Git/TestRepo.cs`, `tests/Diffview.Tests/Fixtures/` | fixture | temporary repositories and test helpers |
+| `web/src/test-setup.ts`, `web/src/api/samples/` | fixture | test setup and shared JSON samples |
+| `web/src/**/*.test.ts`, `web/src/**/*.test.tsx` | test | Vitest tests |
+| `templates/` | critical | embedded in the binary: what `init` writes, hence the rules `check` enforces |
+| `*.csproj`, `packages.lock.json`, `Directory.*.props`, `nuget.config`, `global.json`, `diffview.slnx`, `web/*.json`, `web/*.config.*`, `web/*.js`, `web/.npmrc`, `web/.nvmrc`, `web/.prettierignore` | docs-config | build and dependency settings (also flagged by diffview as dependencies) |
+| `tests/Diffview.Tests/` | test | unit, integration and end-to-end tests |
 | `src/Diffview/*.cs` (`Diffview`) | critical | parses arguments and maps every outcome to an exit code |
 | `src/Diffview/Git/` | critical | the only access to Git; read-only and no-code-execution guarantees |
 | `src/Diffview/Model/` | critical | computes the verdict |
@@ -142,14 +150,8 @@ tests (Q1) use these categories. Paths not listed are `unclassified`.
 | `src/Diffview/Report/` | critical | schema and reading of the execution report |
 | `src/Diffview/Server/` | critical | network exposure: binding, Host check, path validation |
 | `src/Diffview/Output/` | production | renders results computed elsewhere; the JSON contract of the web view |
-| `web/src/` (except below) | production | displays the API; computes no verdict |
-| `tests/Diffview.Tests/` (except below) | test | unit, integration and end-to-end tests |
-| `web/src/**/*.test.ts(x)` | test | Vitest tests |
-| `tests/Diffview.Tests/Git/TestRepo.cs`, `tests/Diffview.Tests/Fixtures/` | fixture | temporary repositories and test helpers |
-| `web/src/test-setup.ts`, `web/src/api/samples/` | fixture | test setup and shared JSON samples |
-| `templates/` | critical | embedded in the binary: what `init` writes, hence the rules `check` enforces |
-| `*.csproj`, `packages.lock.json`, `Directory.*.props`, `nuget.config`, `global.json`, `web/*.json`, `web/*.config.*`, `web/*.js` | docs-config | build and dependency settings (also critical points for diffview) |
-| `*.md`, `scripts/`, `.github/`, `.opencode/`, `.githooks/` | docs-config | documentation and tooling |
+| `web/src/`, `web/index.html` | production | displays the API; computes no verdict |
+| `*.md`, `LICENSE`, `.diffview.yml`, `.gitattributes`, `.gitignore`, `.editorconfig`, `scripts/`, `.github/`, `.opencode/`, `.githooks/` | docs-config | documentation, this repository's own configuration and tooling |
 
 ## Decisions
 
