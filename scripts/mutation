@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Mutation testing of the C# files of src/ changed since a base: do the tests detect an error in the
+# code a branch changes, not only execute it (which is all the coverage says)?
+#
+# Usage: scripts/mutation [base]   (default: origin/main)
+#
+# Mutates the src/**/*.cs files that differ between the merge base of <base> and the working tree,
+# with Stryker.NET (local tool pinned in .config/dotnet-tools.json). Prints on stdout, in Markdown,
+# the mutation score and the undetected mutants (file, line, mutation); Stryker logs go to stderr.
+# HTML and JSON reports: artifacts/mutation/reports/.
+# Exit code: 0 whatever the score (no threshold); non-zero only when Stryker cannot run.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+readonly base=${1:-origin/main}
+readonly test_project=tests/Diffview.Tests
+readonly output=artifacts/mutation
+
+merge_base=$(git merge-base "$base" HEAD)
+# Without a commit range, git diff compares with the working tree: uncommitted changes are mutated too.
+mapfile -t changed < <(git diff --name-only --diff-filter=AMR "$merge_base" -- 'src/*.cs')
+if ((${#changed[@]} == 0)); then
+  echo "No C# file of src/ changed since $base: nothing to mutate."
+  exit 0
+fi
+
+mutate=()
+for file in "${changed[@]}"; do
+  mutate+=(--mutate "**/$file")
+done
+
+dotnet tool restore >&2
+# --break-at 0: the score never fails the run. The MTP runner of Stryker is in preview: it is the
+# only one that runs xunit v3 tests on Microsoft.Testing.Platform (global.json).
+(cd "$test_project" && dotnet stryker --test-runner mtp --break-at 0 "${mutate[@]}" \
+  --reporter Html --reporter Json --output "$PWD/../../$output") >&2
+
+# Score as Stryker computes it: detected / (detected + undetected); ignored and non-compiling
+# mutants do not count.
+node - "$output/reports/mutation-report.json" "$PWD" <<'EOF'
+const [reportPath, root] = process.argv.slice(2);
+const path = require("node:path");
+const report = require(path.resolve(reportPath));
+const detected = new Set(["Killed", "Timeout"]);
+const undetected = new Set(["Survived", "NoCoverage"]);
+const cell = (text) => text.replace(/\s+/g, " ").replaceAll("|", "\\|");
+let detectedCount = 0;
+const survivors = [];
+for (const [file, { mutants }] of Object.entries(report.files)) {
+  for (const mutant of mutants) {
+    if (detected.has(mutant.status)) detectedCount++;
+    if (undetected.has(mutant.status)) survivors.push({ file: path.relative(root, file), mutant });
+  }
+}
+const total = detectedCount + survivors.length;
+console.log("### Mutation testing (no threshold)\n");
+if (total === 0) {
+  console.log("No mutant could be tested in the changed files.");
+  process.exit(0);
+}
+console.log(`Score: ${((100 * detectedCount) / total).toFixed(2)}% (${detectedCount}/${total} mutants detected)\n`);
+if (survivors.length === 0) {
+  console.log("No surviving mutant.");
+  process.exit(0);
+}
+console.log("| Location | Status | Mutation | Replacement |");
+console.log("|---|---|---|---|");
+survivors.sort((a, b) => a.file.localeCompare(b.file) || a.mutant.location.start.line - b.mutant.location.start.line);
+for (const { file, mutant } of survivors) {
+  console.log(`| ${cell(file)}:${mutant.location.start.line} | ${mutant.status} | ${cell(mutant.mutatorName)} | ${cell(mutant.replacement ?? "")} |`);
+}
+EOF
