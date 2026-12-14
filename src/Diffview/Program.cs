@@ -1,6 +1,9 @@
 using System.CommandLine;
 using System.Globalization;
 using System.Reflection;
+using Diffview.Analyses;
+using Diffview.Git;
+using Diffview.Model;
 using Diffview.Report;
 
 namespace Diffview;
@@ -78,8 +81,12 @@ internal static class Program
         SetNotImplemented(summary);
 
         var check = new Command("check", "Check that the branch is ready for review (exit code 1 if it is not).");
-        _ = AddRangeSymbols(check);
-        SetNotImplemented(check);
+        var (checkBranch, checkBase) = AddRangeSymbols(check);
+        check.SetAction(parseResult => CheckCommand.Run(
+            Review.Load(
+                new GitRunner(Directory.GetCurrentDirectory()), parseResult.GetValue(checkBranch), parseResult.GetValue(checkBase)),
+            Registry.All,
+            parseResult.InvocationConfiguration.Output));
 
         var template = new Option<bool>("--template") { Description = "Print a pre-filled execution report for the branch." };
         var schema = new Option<bool>("--schema") { Description = "Print the JSON Schema of the execution report." };

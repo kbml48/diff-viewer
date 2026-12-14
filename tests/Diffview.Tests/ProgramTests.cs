@@ -36,8 +36,6 @@ public class ProgramTests
     [InlineData("feature/x", "--base", "main", "--port", "8080", "--no-open")]
     [InlineData("summary")]
     [InlineData("summary", "feature/x", "--base", "main", "--json")]
-    [InlineData("check")]
-    [InlineData("check", "feature/x", "--base", "main")]
     [InlineData("report", "--template")]
     [InlineData("report", "--template", "feature/x", "--base", "main")]
     public void RecognizedCommandsAreNotImplementedYet(params string[] args)

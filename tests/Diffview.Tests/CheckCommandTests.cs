@@ -1,0 +1,101 @@
+using Diffview.Git;
+using Diffview.Model;
+using Diffview.Tests.Git;
+using static Diffview.Tests.Fixtures.DiffviewProcess;
+
+namespace Diffview.Tests;
+
+public class CheckCommandTests
+{
+    private static readonly Review _review = new(
+        new ReviewRange("feature", "b", "main", "a", "a", "/common"), [], [], new NoFiles());
+
+    private sealed class NoFiles : IRepositoryReader
+    {
+        public string? ReadFileAt(string sha, string path) => null;
+
+        public string? ReadCommonDirFile(string relativePath) => null;
+    }
+
+    private sealed class FakeAnalysis(string id, params Finding[] findings) : IAnalysis
+    {
+        public string Id => id;
+
+        public AnalysisResult Run(Review review) => new(id, findings);
+    }
+
+    private static (int ExitCode, string Output) Run(params IAnalysis[] analyses)
+    {
+        using var output = new StringWriter();
+        var exitCode = CheckCommand.Run(_review, analyses, output);
+        return (exitCode, output.ToString());
+    }
+
+    [Fact]
+    public void WarningsAloneSucceedAndFindingsArePrintedStrongWarningsFirst()
+    {
+        var (exitCode, output) = Run(
+            new FakeAnalysis("first", new Finding(Severity.Info, "an info"), new Finding(Severity.Warning, "a warning", "a.cs")),
+            new FakeAnalysis("second", new Finding(Severity.StrongWarning, "a control file", ".diffview.yml")));
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(
+            "Reviewing feature against main.\n"
+            + "STRONG WARNING [second] .diffview.yml: a control file\n"
+            + "WARNING [first] a.cs: a warning\n"
+            + "INFO [first] an info\n"
+            + "Verdict: pass\n",
+            output.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void AFailureFailsTheCheckAndIsPrintedAfterStrongWarnings()
+    {
+        var (exitCode, output) = Run(
+            new FakeAnalysis("first", new Finding(Severity.Warning, "a warning"), new Finding(Severity.Failure, "too big")),
+            new FakeAnalysis("second", new Finding(Severity.StrongWarning, "a control file")));
+
+        Assert.Equal(ExitCodes.CheckFailed, exitCode);
+        Assert.Equal(
+            ["STRONG WARNING [second] a control file", "FAILURE [first] too big", "WARNING [first] a warning", "Verdict: fail"],
+            output.ReplaceLineEndings("\n").Split('\n', StringSplitOptions.RemoveEmptyEntries)[1..]);
+    }
+
+    [Fact]
+    public void WithoutAnalysisTheCheckSucceeds()
+    {
+        var (exitCode, output) = Run();
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal("Reviewing feature against main.\nVerdict: pass\n", output.ReplaceLineEndings("\n"));
+    }
+
+    [Fact]
+    public void RealProcessSucceedsOnARepositoryWithTheEmptyRegistry()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("Add a file", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("b.txt", "b\n");
+        repo.Commit("feat: add another file", "Commit of the branch.");
+
+        var (exitCode, output, error) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal("Reviewing feature against main.\nVerdict: pass\n", output.ReplaceLineEndings("\n"));
+        Assert.Empty(error);
+    }
+
+    [Fact]
+    public void RealProcessOutsideAGitRepositoryReportsAnErrorWithExitCode2()
+    {
+        using var repo = new TestRepo();
+
+        var (exitCode, output, error) = RunDiffview(repo.CreateDirectoryOutsideRepository(), ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.UsageError, exitCode);
+        Assert.Empty(output);
+        Assert.StartsWith("error: Cannot use ", error, StringComparison.Ordinal);
+    }
+}
