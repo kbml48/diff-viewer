@@ -85,9 +85,10 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   reports a task waiting for the human or blocked in a comment on its issue, and removes the herdr
   workspace, the worktree, the task sessions and the branch after the merge. It rebuilds its state
   from Git, GitHub and herdr and compacts its context after each cycle. A blocked task stays blocked:
-  resume its session by hand, or close its herdr workspace (`herdr workspace close <id>`) and delete
-  its task sessions (`opencode session delete <id>`; `opencode session list --format json` gives
-  their directory), worktree, local branch and remote branch so that the issue becomes a candidate
+  resume its session by hand, or close its herdr workspace (`herdr workspace close <workspace id>`;
+  `herdr workspace list` gives its label, `task-<n>`) and delete its task sessions
+  (`opencode session delete <session id>`; `opencode session list --format json` gives their
+  directory), worktree, local branch and remote branch so that the issue becomes a candidate
   again (starting it again unblocks it).
   It requires [herdr](https://github.com/herdrdev/herdr) (installation: <https://herdr.dev/tui/docs/install/>),
   its OpenCode plugin (`herdr integration install opencode`, which reports the agent states) and a
