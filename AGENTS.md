@@ -82,18 +82,23 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   with an open PR or a running task session), creates one worktree per issue outside the repository
   (`git worktree add --no-track -b <type>/<n>-<slug> <dir> origin/main`) and starts a task session
   in it. It then watches each PR, relaunches a task session once per cause (conflict, failing check),
-  reports a blocked task in a comment on its issue, and removes the worktree, the task sessions and
-  the branch after the merge. It rebuilds its state from Git and GitHub and compacts its context after
-  each cycle. A blocked task stays blocked: resume its session by hand, or delete its task sessions
-  (`opencode session delete <id>`; `opencode session list --format json` gives their directory),
-  worktree, local branch and remote branch so that the issue becomes a candidate again (starting it
-  again unblocks it).
-- Task session (`/task <issue number>`): `opencode run` started from the worktree, with an empty
-  context and only the issue number. It implements the issue, then follows `/finish` up to the PR.
-  It never creates a branch or touches `main`, and resolves conflicts by merging `origin/main`:
-  a rebase would need a force push. Such a PR can only be squash-merged. Without a terminal,
-  permission requests (control files) are rejected: the task then stops as blocked, and the human
-  resumes it with `opencode --session <id>`.
+  reports a task waiting for the human or blocked in a comment on its issue, and removes the herdr
+  workspace, the worktree, the task sessions and the branch after the merge. It rebuilds its state
+  from Git, GitHub and herdr and compacts its context after each cycle. A blocked task stays blocked:
+  resume its session by hand, or close its herdr workspace (`herdr workspace close <id>`) and delete
+  its task sessions (`opencode session delete <id>`; `opencode session list --format json` gives
+  their directory), worktree, local branch and remote branch so that the issue becomes a candidate
+  again (starting it again unblocks it).
+  It requires [herdr](https://github.com/herdrdev/herdr) (`curl -fsSL https://herdr.dev/install.sh | sh`),
+  its OpenCode plugin (`herdr integration install opencode`, which reports the agent states) and a
+  running herdr server (`herdr`, or a systemd user service running `herdr server`).
+- Task session (`/task <issue number>`): an opencode TUI that the orchestrator starts in the worktree,
+  in a herdr workspace and agent both named `task-<n>`, with an empty context and only the issue
+  number. It implements the issue, then follows `/finish` up to the PR. It never creates a branch or
+  touches `main`, and resolves conflicts by merging `origin/main`: a rebase would need a force push.
+  Such a PR can only be squash-merged. The human can open its workspace (`herdr`) at any time, read
+  it and write in it. A permission request (control files) waits for the human's answer: the
+  orchestrator comments on the issue and waits. A rejected request stops the task as blocked.
 - `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose
   dependencies are closed, asks for confirmation and creates its branch from `origin/main` in the
   current checkout, which may be a worktree. For working by hand, without the orchestrator.
