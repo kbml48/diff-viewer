@@ -89,7 +89,7 @@ public class VolumeAnalysisTests
             [],
             "feat(api): add the orders pagination",
             "fix!: reject an empty page size",
-            "feat: document the page size",
+            "Feat: document the page size",
             "a title without a type",
             "wip: not yet done");
 
@@ -101,11 +101,21 @@ public class VolumeAnalysisTests
     [InlineData(false, "feat: add a feature", "test: cover the feature", "docs: describe the feature")]
     [InlineData(true, "feat: add a feature", "refactor(core): extract a helper")]
     [InlineData(true, "fix: fix a bug", "chore: bump a tool", "test: cover the bug")]
+    [InlineData(false, "feat: add a feature", "Feat: extend the feature")]
+    [InlineData(true, "feat: add a feature", "wip: not yet done")]
     public void NaturesAreMixedWithTwoTypesOtherThanTestAndDocs(bool mixesNatures, params string[] titles)
     {
         var (finding, details) = Run([File("src/a.cs", 1)], titles);
 
         Assert.Equal(mixesNatures, details.MixesNatures);
         Assert.Equal(Severity.Info, finding.Severity);
+    }
+
+    [Fact]
+    public void TheFindingSaysLineForASingleLine()
+    {
+        var (finding, _) = Run([File("src/a.cs", 1)]);
+
+        Assert.Equal("1 changed line (lockfiles excluded): comfortable review (<= 200).", finding.Message);
     }
 }

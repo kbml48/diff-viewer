@@ -86,7 +86,7 @@ public class CheckCommandTests
         var lines = output.ReplaceLineEndings("\n").Split('\n');
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Equal("Reviewing feature against main.", lines[0]);
-        Assert.Contains("INFO [volume] 1 changed lines (lockfiles excluded): comfortable review (≤ 200).", lines);
+        Assert.Contains("INFO [volume] 1 changed line (lockfiles excluded): comfortable review (<= 200).", lines);
         Assert.Equal(["Verdict: pass", ""], lines[^2..]);
         Assert.Empty(error);
     }

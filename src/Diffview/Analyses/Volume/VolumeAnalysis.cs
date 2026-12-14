@@ -27,7 +27,7 @@ internal sealed partial class VolumeAnalysis : IAnalysis
         var commitTypes = review.Commits
             .Select(commit => CommitType().Match(commit.Title))
             .Where(match => match.Success)
-            .Select(match => match.Groups["type"].Value)
+            .Select(match => match.Groups["type"].Value.ToLowerInvariant())
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();
@@ -37,27 +37,30 @@ internal sealed partial class VolumeAnalysis : IAnalysis
         return new AnalysisResult(Id, [FindingFor(volume, band)], details);
     }
 
-    private static Finding FindingFor(int volume, VolumeBand band) => band switch
+    // ASCII only ("<=", not U+2264): the console of a V1 platform may not print UTF-8.
+    private static Finding FindingFor(int volume, VolumeBand band)
     {
-        VolumeBand.Green => new Finding(
-            Severity.Info,
-            $"{volume} changed lines (lockfiles excluded): comfortable review (≤ {ReviewVolume.ComfortableLimit})."),
-        VolumeBand.Orange => new Finding(
-            Severity.Warning,
-            $"{volume} changed lines (lockfiles excluded): difficult review (> {ReviewVolume.ComfortableLimit})."),
-        _ => new Finding(
-            Severity.Failure,
-            $"{volume} changed lines (lockfiles excluded): too large (> {ReviewVolume.DifficultLimit}), split the branch."),
-    };
+        var lines = $"{volume} changed {(volume == 1 ? "line" : "lines")} (lockfiles excluded)";
+        return band switch
+        {
+            VolumeBand.Green => new Finding(
+                Severity.Info, $"{lines}: comfortable review (<= {ReviewVolume.ComfortableLimit})."),
+            VolumeBand.Orange => new Finding(
+                Severity.Warning, $"{lines}: difficult review (> {ReviewVolume.ComfortableLimit})."),
+            _ => new Finding(
+                Severity.Failure, $"{lines}: too large (> {ReviewVolume.DifficultLimit}), split the branch."),
+        };
+    }
 
-    // The type of a `<type>(<scope>): <summary>` title. Whether it is an allowed type is checked by the
-    // Readability analysis; titles without this shape have no type here.
+    // The type of a `<type>(<scope>): <summary>` title, lowercased so that `Feat` and `feat` are one nature.
+    // Whether it is an allowed type is checked by the Readability analysis, so an unknown type (`wip`) still
+    // counts as a nature here; titles without this shape have no type.
     [GeneratedRegex(@"^(?<type>[A-Za-z]+)(\([^()]*\))?!?: ")]
     private static partial Regex CommitType();
 }
 
 // TopLevelFolders: first path segments of the changed files ("." for the repository root), old paths of
-// renames included. CommitTypes: distinct types of the commit titles. MixesNatures: at least two distinct
+// renames included. CommitTypes: distinct lowercased types of the commit titles. MixesNatures: at least two distinct
 // types other than `test` and `docs`.
 internal sealed record VolumeDetails(
     int Volume,
