@@ -40,7 +40,6 @@ public class ProgramTests
     [InlineData("check", "feature/x", "--base", "main")]
     [InlineData("report", "--template")]
     [InlineData("report", "--template", "feature/x", "--base", "main")]
-    [InlineData("report", "--schema")]
     [InlineData("init")]
     public void RecognizedCommandsAreNotImplementedYet(params string[] args)
     {

@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Globalization;
 using System.Reflection;
+using Diffview.Report;
 
 namespace Diffview;
 
@@ -100,7 +101,17 @@ internal static class Program
                 result.AddError("report --schema takes no branch and no --base.");
             }
         });
-        SetNotImplemented(report);
+        report.SetAction(parseResult =>
+        {
+            if (!parseResult.GetValue(schema))
+            {
+                return NotImplemented(parseResult);
+            }
+
+            // Printed byte for byte, so that the output can be saved and compared with the published schema.
+            parseResult.InvocationConfiguration.Output.Write(ReportSchema.Read());
+            return ExitCodes.Success;
+        });
 
         var init = new Command("init", "Create the diffview configuration and write the contract into AGENTS.md / CLAUDE.md.");
         SetNotImplemented(init);
@@ -147,12 +158,13 @@ internal static class Program
         version.Action = new VersionAction();
     }
 
-    private static void SetNotImplemented(Command command) =>
-        command.SetAction(parseResult =>
-        {
-            parseResult.InvocationConfiguration.Error.WriteLine("not implemented yet");
-            return ExitCodes.UsageError;
-        });
+    private static void SetNotImplemented(Command command) => command.SetAction(NotImplemented);
+
+    private static int NotImplemented(ParseResult parseResult)
+    {
+        parseResult.InvocationConfiguration.Error.WriteLine("not implemented yet");
+        return ExitCodes.UsageError;
+    }
 
     private sealed class VersionAction : System.CommandLine.Invocation.SynchronousCommandLineAction
     {

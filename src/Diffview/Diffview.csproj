@@ -26,6 +26,11 @@
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 
+  <!-- Embedded so that the single-file binary needs no file next to it. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Report/report.schema.json" LogicalName="Diffview.Report.report.schema.json" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Diffview.Tests" />
   </ItemGroup>
