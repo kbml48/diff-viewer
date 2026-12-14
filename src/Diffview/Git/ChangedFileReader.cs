@@ -19,9 +19,11 @@ internal static class ChangedFileReader
         // relative to the repository root even if diff.relative is set and diffview runs from a subfolder.
         // Known limit (#117): Git reads the binary attribute from the working tree's .gitattributes, so
         // the reviewed branch can mark text files binary and count 0 lines for them.
-        // A submodule counts its two "Subproject commit" lines, as numstat prints them.
+        // A submodule counts one "Subproject commit" line per side. --ignore-submodules=none: a branch's
+        // .gitmodules (ignore = all) or the user's diff.ignoreSubmodules cannot hide a submodule change.
         var records = git.RunNullSeparated(
             "diff", "--raw", "--numstat", "-z", "-M", "--no-abbrev", "--no-relative", "--no-color",
+            "--ignore-submodules=none",
             range.MergeBase, range.BranchSha);
 
         // Git prints every raw record, then every numstat record, both in the same file order.

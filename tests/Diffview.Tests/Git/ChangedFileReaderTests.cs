@@ -119,13 +119,15 @@ public sealed class ChangedFileReaderTests : IDisposable
     [Fact]
     public void SubmoduleHasNoBlobSizeAndCountsItsSubprojectLine()
     {
-        // A gitlink to a commit absent from the repository, as a submodule usually is.
-        // Committed without TestRepo.Commit, whose `add --all` would unstage it (no folder in the work tree).
+        // A gitlink to a commit absent from the repository, as a submodule usually is, that the branch
+        // asks Git to ignore. Committed without TestRepo.Commit, whose `add --all` would unstage it.
+        _repo.WriteFile(".gitmodules", "[submodule \"lib\"]\n\tpath = lib\n\turl = ./lib\n\tignore = all\n");
         _repo.Git.Run("update-index", "--add", "--cacheinfo", "160000,1111111111111111111111111111111111111111,lib");
+        _repo.Git.Run("add", ".gitmodules");
         _repo.Git.Run("commit", "--message", "Add a submodule", "--message", "Gitlink only.");
         var range = ReviewRange.Resolve(_repo.Git, branch: null, baseRef: null);
 
-        var file = Assert.Single(ChangedFileReader.Read(_repo.Git, range));
+        var file = ChangedFileReader.Read(_repo.Git, range).Single(file => file.Path == "lib");
 
         Assert.Equal(new ChangedFile("lib", null, ChangeStatus.Added, 1, 0, false, null), file);
     }
