@@ -99,7 +99,8 @@ public class CheckCommandTests
         repo.Commit("Add a file", "Commit of main.");
         repo.CreateBranch("feature");
         repo.WriteFile(".diffview.yml", "version: 1\n");
-        repo.Commit("chore: add the configuration", "Commit of the branch.");
+        // The body cites the file, as the flagged-files-cited analysis requires.
+        repo.Commit("chore: add the configuration", "Adds .diffview.yml.");
 
         var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
 

@@ -9,6 +9,7 @@ internal static class Registry
     public static IReadOnlyList<IAnalysis> All { get; } =
     [
         new FlaggedFiles.FlaggedFilesAnalysis(),
+        new FlaggedFilesCited.FlaggedFilesCitedAnalysis(),
         new Readability.ReadabilityAnalysis(),
         new Volume.VolumeAnalysis(),
     ];
