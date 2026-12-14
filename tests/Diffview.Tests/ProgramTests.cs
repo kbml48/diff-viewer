@@ -64,6 +64,8 @@ public class ProgramTests
     [InlineData("init", "feature/x")]
     [InlineData("report")]
     [InlineData("report", "--template", "--schema")]
+    [InlineData("report", "--schema", "feature/x")]
+    [InlineData("report", "--schema", "--base", "main")]
     public void InvalidArgumentsPrintTheErrorAndHelpOnStderrAndFail(params string[] args)
     {
         var (exitCode, output, error) = Run(args);
@@ -83,6 +85,16 @@ public class ProgramTests
         Assert.Equal(ExitCodes.UsageError, exitCode);
         Assert.Contains("--port", error, StringComparison.Ordinal);
         Assert.DoesNotContain("not implemented yet", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DoubleDashReadsASubcommandNameAsABranch()
+    {
+        // --port is only accepted by the default command: `check` after `--` is its branch.
+        var (exitCode, _, error) = Run("--port", "8080", "--", "check");
+
+        Assert.Equal(ExitCodes.UsageError, exitCode);
+        Assert.Equal("not implemented yet", error.TrimEnd());
     }
 
     [Fact]

@@ -21,7 +21,20 @@ internal static class Program
             return ExitCodes.UsageError;
         }
 
-        return parseResult.Invoke(new InvocationConfiguration { Output = output, Error = error });
+        // The default exception handler returns 1, which would read as a failed `check`:
+        // an unexpected failure is an environment error instead.
+        try
+        {
+            return parseResult.Invoke(
+                new InvocationConfiguration { Output = output, Error = error, EnableDefaultExceptionHandler = false });
+        }
+#pragma warning disable CA1031 // Last-resort handler: any exception must map to the documented exit code.
+        catch (Exception exception)
+#pragma warning restore CA1031
+        {
+            error.WriteLine($"error: {exception.Message}");
+            return ExitCodes.UsageError;
+        }
     }
 
     private static RootCommand BuildRootCommand()
@@ -29,7 +42,8 @@ internal static class Program
         var root = new RootCommand(
             "Review the changes of a branch before opening a pull request. "
             + "A subcommand name is always read as the command, never as a branch: "
-            + "`diffview check` runs `check`.");
+            + "`diffview check` runs `check`. To review a branch with such a name, "
+            + "put it after `--`: `diffview -- check`.");
 
         var port = new Option<int?>("--port")
         {
@@ -53,17 +67,17 @@ internal static class Program
         var noOpen = new Option<bool>("--no-open") { Description = "Do not open the view in the browser." };
         root.Options.Add(port);
         root.Options.Add(noOpen);
-        AddRangeSymbols(root);
+        _ = AddRangeSymbols(root);
         SetVersionAction(root);
         SetNotImplemented(root);
 
         var json = new Option<bool>("--json") { Description = "Print the summary as JSON." };
         var summary = new Command("summary", "Print a summary of the branch, without starting the server.") { json };
-        AddRangeSymbols(summary);
+        _ = AddRangeSymbols(summary);
         SetNotImplemented(summary);
 
         var check = new Command("check", "Check that the branch is ready for review (exit code 1 if it is not).");
-        AddRangeSymbols(check);
+        _ = AddRangeSymbols(check);
         SetNotImplemented(check);
 
         var template = new Option<bool>("--template") { Description = "Print a pre-filled execution report for the branch." };
@@ -73,12 +87,17 @@ internal static class Program
             template,
             schema,
         };
-        AddRangeSymbols(report);
+        var (reportBranch, reportBase) = AddRangeSymbols(report);
         report.Validators.Add(result =>
         {
             if (result.GetValue(template) == result.GetValue(schema))
             {
                 result.AddError("report requires exactly one of --template or --schema.");
+            }
+            else if (result.GetValue(schema) && (result.GetValue(reportBranch) is not null || result.GetValue(reportBase) is not null))
+            {
+                // The schema does not depend on any branch: accepting one would hide a mistyped command.
+                result.AddError("report --schema takes no branch and no --base.");
             }
         });
         SetNotImplemented(report);
@@ -94,7 +113,7 @@ internal static class Program
     }
 
     // Every command that computes a range of commits accepts the branch to review and its base.
-    private static void AddRangeSymbols(Command command)
+    private static (Argument<string?> Branch, Option<string?> Base) AddRangeSymbols(Command command)
     {
         var branch = new Argument<string?>("branch")
         {
@@ -111,11 +130,13 @@ internal static class Program
             }
         });
         command.Arguments.Add(branch);
-        command.Options.Add(new Option<string?>("--base")
+        var baseRef = new Option<string?>("--base")
         {
             Description = "Base to compare the branch with (default: detected automatically).",
             HelpName = "ref",
-        });
+        };
+        command.Options.Add(baseRef);
+        return (branch, baseRef);
     }
 
     // Prints the same version as before System.CommandLine: the built-in action would print the
