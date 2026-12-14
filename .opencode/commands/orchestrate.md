@@ -16,7 +16,7 @@ the repository, in `<root>/../$(basename <root>).worktrees/<number>-<slug>`; `op
 `command -v opencode`, or `~/.opencode/bin/opencode` (default install) when it is not on the `PATH`
 of your shell; `hc` (herdr-core) likewise, or `~/.local/bin/hc`; `<me>` = `gh api user --jq .login`;
 `<task>` = `$(basename <root>)-task-<n>` in lowercase, other characters than `a-z0-9-_` replaced by
-`-`, and its start cut so that it fits 32 characters (an `hc` name).
+`-`, and the repository part cut so that it fits 32 characters (an `hc` name).
 
 Task sessions are opencode TUIs run by herdr-core, so that the human can see, open and answer them
 from the Herdr app (desktop or phone). Each one is the herdr-core terminal named `<task>`, running
@@ -76,8 +76,8 @@ Run a cycle now, then after handling each event (each background command you sta
         `git worktree list --porcelain`: `opencode session list --format json --max-count 1000 | node -e 'for (const s of JSON.parse(require("fs").readFileSync(0, "utf8"))) if (s.directory === process.argv[1]) console.log(s.id)' "<dir>"`.
         A non-zero exit code is a failing step; an empty output is not: tell the human (wrong
         path?) and go on;
-     2. `hc kill <task>` if it is `live`, then `hc rm <task>` until `hc get <task>` gives
-        `not_found`: it stops the TUI, which still uses the worktree;
+     2. `hc kill <task>` if it is `live`, then `hc rm <task>`; `hc get <task>` must then give
+        `not_found`, otherwise the step failed. It stops the TUI, which still uses the worktree;
      3. `git worktree remove "<dir>"`;
      4. `opencode session delete <session id>` for each noted session (it also deletes its sub-sessions):
         otherwise opencode keeps sessions whose directory is gone, and fails when it opens them.
@@ -99,6 +99,8 @@ Run a cycle now, then after handling each event (each background command you sta
    - `git worktree add --no-track -b <type>/<n>-<slug> "<dir>" origin/main` (`--no-track`: until
      `/finish` pushes it, the branch must not have `main` as upstream);
    - post on the issue `Orchestrateur : tâche démarrée (<branch>).`: it resets the blocked state;
+   - `opencode session delete ses_<task>` (`Session not found` is fine): a new task starts with an
+     empty context, even if a previous start left that session;
    - **prompt** the task session.
 4. Watch every open PR of an own task whose task session is neither running nor listened to, and
    that is not watched yet.
@@ -116,22 +118,26 @@ another command), if it is a task session event of a blocked issue, or, for a PR
 session is running: the human is using it.
 
 - **Prompt** the task session of issue `<n>`, in its worktree `<dir>`:
-  1. without a `live` task session, remove its finished terminal if there is one (`hc rm <task>`),
-     then start it: `hc run --bg --no-parent --name <task> --cwd "<dir>" -- opencode --session ses_<task>`
+  1. without a `live` task session, or when it is `live` with the status `done` or `error` (`hc send`
+     only types into an `idle` one): end it (`hc kill <task>`), remove its finished terminal if there
+     is one (`hc rm <task>`), then start it, which resumes `ses_<task>` with its context:
+     `hc run --bg --no-parent --name <task> --cwd "<dir>" -- opencode --session ses_<task>`
      (`--no-parent`: if you run in an `hc` terminal, it would end with you), and wait until it is
      ready: `hc wait <task> --timeout 120` must report the status `idle`. Never pass `--auto`:
      permission requests must reach the human. If one of these commands fails, the cause is likely
      the same for every task (herdr-core starts opencode with the `PATH` of the login shell, which
      must contain it): post on the issue `Orchestrateur : tâche bloquée (démarrage impossible).`
      with the error, which stops filling slots (cycle step 3), and tell the human;
-  2. only if its status is `idle` or `done` (otherwise the human is using it: handle it as a
-     **Listening ended** event instead), with the shell tool, `background: true`, no `timeout` (a
-     background command has none unless one is given). `--if idle` refuses to type if the status
+  2. only if its status is `idle` (`working`, `blocked` or `null`: the human is using it, handle it
+     as a **Listening ended** event instead), with the shell tool, `background: true`, no `timeout`
+     (a background command has none unless one is given). `--if idle` refuses to type if the status
      changed meanwhile, and `hc send` waits while the human has an unfinished draft:
-     `bash -c 'hc send <task> "Read .opencode/commands/task.md and follow it with the argument <n>." --if idle --wait --timeout 86400 >/dev/null; hc get <task>' listen-<task>`.
-- **Listen** to a task session, with a background command (no `timeout`). `hc wait` returns at once
-  while the session is `blocked`, so it first waits for the human's answer:
-  `bash -c 'while hc get <task> | grep -q "\"state\":\"blocked\""; do sleep 15; done; hc wait <task> --timeout 86400 >/dev/null; hc get <task>' listen-<task>`.
+     `bash -c 'hc send <task> "Read .opencode/commands/task.md and follow it with the argument <n>." --if idle --wait --timeout 86400; hc get <task>' listen-<task>`.
+- **Listen** to a task session, with a background command (no `timeout`). `hc wait` ends as soon as
+  the session is not `working` (`idle`, `done`, `blocked`, `error`, terminal ended), or after 24 hours
+  (`ended: false`); it returns at once while the session is `blocked`, so the listener first waits
+  for the human's answer:
+  `bash -c 'while hc get <task> 2>/dev/null | node -e "let t = {}; try { t = JSON.parse(require(\"fs\").readFileSync(0, \"utf8\")); } catch {} process.exit(t.state === \"live\" && t.status?.state === \"blocked\" ? 0 : 1)"; do sleep 15; done; hc wait <task> --timeout 86400 >/dev/null; hc get <task>' listen-<task>`.
 - **Listening ended** (a background `listen-<task>` command finished), by `hc get <task>`:
   - `live`, status `working`, or `null` (tell the human that herdr-core cannot read the session):
     listen to it;
@@ -162,13 +168,13 @@ session is running: the human is using it.
   For the PR of a blocked issue, only wait until it is no longer open:
   `bash -c 'until gh pr view <url> --json state --jq '\''.state != "OPEN"'\'' | grep -qx true; do sleep 120; done; gh pr view <url> --json state' watch-pr-<n>`.
 - **Watched PR merged or closed**: nothing more than the cycle.
-- **Watched PR conflicting or failing**, issue not blocked: prompt the task session again: the session
-  `ses_<task>` keeps the context of its previous work, even if its terminal ended. Once its prompt is
-  started (**Prompt** step 2, not when it hands over to **Listening ended**), post on the issue
+- **Watched PR conflicting or failing**, issue not blocked: post on the issue
   `Orchestrateur : relance de la session de tâche (<cause>).`, where `<cause>` is `conflit avec main`
-  (checked first) or `checks en échec`. Each cause gets one relaunch per start of the task (since
-  the last `Orchestrateur : tâche démarrée`), on purpose: if such a comment already exists since
-  then, the problem is repeated and needs the human: **blocked**.
+  (checked first) or `checks en échec`, then prompt the task session again: the session
+  `ses_<task>` keeps the context of its previous work, even if its terminal ended. Each cause gets
+  one relaunch per start of the task (since the last `Orchestrateur : tâche démarrée`), counted by
+  these comments even when the prompt was not typed (the human was using the session): if such a
+  comment already exists since then, the problem is repeated and needs the human: **blocked**.
 - **Blocked**: post a comment on the issue, in French, starting with
   `Orchestrateur : tâche bloquée`. Write the summary yourself (cause, what was tried, how to resume
   it by hand: in the Herdr app, terminal `<task>`, when it is `live`, otherwise with

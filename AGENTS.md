@@ -85,17 +85,20 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   reports a task waiting for the human or blocked in a comment on its issue, and removes the
   herdr-core terminal, the worktree, the task sessions and the branch after the merge. It rebuilds
   its state from Git, GitHub and herdr-core and compacts its context after each cycle. A blocked
-  task stays blocked: resume its session by hand, or end its terminal (`hc kill`, then `hc rm`,
-  `<repo>-task-<n>`) and delete its task sessions (`opencode session delete <session id>`;
-  `opencode session list --format json` gives their directory), worktree, local branch and remote
-  branch so that the issue becomes a candidate again (starting it again unblocks it).
+  task stays blocked: resume its session by hand, or end its terminal (`hc kill <task>`, then
+  `hc rm <task>`) and delete its task sessions (`ses_<task>` and the others of its worktree:
+  `opencode session delete <session id>`; `opencode session list --format json` gives their
+  directory), worktree, local branch and remote branch so that the issue becomes a candidate again
+  (starting it again unblocks it).
   It requires [herdr-core](https://github.com/herdrdev/herdr-core) (`hc`, installation:
-  <https://herdr.dev/core>), whose login shell `PATH` contains `opencode`. The Herdr app (desktop
-  or phone, connected to the machine over SSH) is the dashboard of the task sessions.
+  <https://herdr.dev/core>; checked with hc 0.1.23 and opencode v2.5.1), whose login shell `PATH`
+  contains `opencode`. The Herdr app (desktop or phone, connected to the machine over SSH) is the
+  dashboard of the task sessions.
 - Task session (`/task <issue number>`): an opencode TUI that the orchestrator starts in the
-  worktree, as the herdr-core terminal `<repo>-task-<n>` running the opencode session
-  `ses_<repo>-task-<n>`, with an empty context and only the issue number. It implements the issue,
-  then follows `/finish` up to the PR. It never creates a branch or touches `main`, and resolves
+  worktree, as the herdr-core terminal `<task>` running the opencode session `ses_<task>`, where
+  `<task>` is `<repo>-task-<n>` cleaned up into an `hc` name (rule in
+  `.opencode/commands/orchestrate.md`), with an empty context and only the issue number. It
+  implements the issue, then follows `/finish` up to the PR. It never creates a branch or touches `main`, and resolves
   conflicts by merging `origin/main`: a rebase would need a force push. Such a PR can only be
   squash-merged. The human can open it from the Herdr app at any time, read it and write in it:
   the orchestrator only types into an idle session, after the human's unfinished draft. A
