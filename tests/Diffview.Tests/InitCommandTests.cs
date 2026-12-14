@@ -1,5 +1,5 @@
-using System.Diagnostics;
 using Diffview.Tests.Git;
+using static Diffview.Tests.Fixtures.DiffviewProcess;
 
 namespace Diffview.Tests;
 
@@ -232,36 +232,5 @@ public sealed class InitCommandTests : IDisposable
             buffer[0] = (byte)'x';
             return 1;
         }
-    }
-
-    // Runs the diffview assembly copied next to the tests by the project reference, through the
-    // `dotnet` host on the PATH (the apphost may not find the runtime on every machine).
-    private static (int ExitCode, string Output, string Error) RunDiffview(string workingDirectory, params string[] args)
-    {
-        var startInfo = new ProcessStartInfo("dotnet")
-        {
-            WorkingDirectory = workingDirectory,
-            UseShellExecute = false,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "diffview.dll"));
-        foreach (var arg in args)
-        {
-            startInfo.ArgumentList.Add(arg);
-        }
-        // Git must not find a repository above the test directories (the temporary folder could be in one).
-        startInfo.Environment["GIT_CEILING_DIRECTORIES"] = TestRepo.TestsRoot;
-
-        using var process = Process.Start(startInfo)!;
-        var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
-        // A hung diffview or git fails the test instead of blocking the whole run.
-        if (!process.WaitForExit(TimeSpan.FromMinutes(1)))
-        {
-            process.Kill(entireProcessTree: true);
-            Assert.Fail($"diffview {string.Join(' ', args)} did not exit within one minute.");
-        }
-        return (process.ExitCode, output, error.Result);
     }
 }
