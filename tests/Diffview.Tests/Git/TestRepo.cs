@@ -39,6 +39,9 @@ internal sealed class TestRepo : IDisposable
 
     public GitRunner Git { get; }
 
+    // The variables that isolate Git from the machine configuration, for other processes running Git.
+    public IReadOnlyDictionary<string, string> IsolatedEnvironment => _isolatedEnvironment;
+
     // A runner in another directory of this test (a worktree), with the same isolated configuration.
     public GitRunner GitAt(string directory) => new(directory, environment: _isolatedEnvironment);
 

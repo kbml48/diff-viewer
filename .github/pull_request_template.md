@@ -10,6 +10,11 @@ Closes #
 
 <!-- Changed lines (additions + deletions, lockfiles excluded): ≤ 200 aimed, > 400 rejected. -->
 
+## Review map
+
+<!-- Output of `scripts/review-map`: changed files and lines by criticality category
+(ARCHITECTURE.md, "Criticality map"). Review the critical and unclassified files first. -->
+
 ## Control files and critical points
 
 <!-- Paths of the control files (contract section 3) and sensitive files (dependencies, lockfiles,
