@@ -79,7 +79,7 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
 
 - `/orchestrate`: the orchestrator, started by the human in the main clone. A session that keeps
   running on the current milestone: it picks the issues `/next-task` would pick (at most 3 issues
-  with an open PR or a running task session), creates one worktree per issue outside the repository
+  with an open PR or a task session in progress), creates one worktree per issue outside the repository
   (`git worktree add --no-track -b <type>/<n>-<slug> <dir> origin/main`) and starts a task session
   in it. It then watches each PR, relaunches a task session once per cause (conflict, failing check),
   reports a task waiting for the human or blocked in a comment on its issue, and removes the herdr
@@ -89,9 +89,10 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   its task sessions (`opencode session delete <id>`; `opencode session list --format json` gives
   their directory), worktree, local branch and remote branch so that the issue becomes a candidate
   again (starting it again unblocks it).
-  It requires [herdr](https://github.com/herdrdev/herdr) (`curl -fsSL https://herdr.dev/install.sh | sh`),
+  It requires [herdr](https://github.com/herdrdev/herdr) (installation: <https://herdr.dev/tui/docs/install/>),
   its OpenCode plugin (`herdr integration install opencode`, which reports the agent states) and a
-  running herdr server (`herdr`, or a systemd user service running `herdr server`).
+  running herdr server (`herdr`, or a systemd user service running `herdr server`) whose `PATH`
+  contains `opencode`.
 - Task session (`/task <issue number>`): an opencode TUI that the orchestrator starts in the worktree,
   in a herdr workspace and agent both named `task-<n>`, with an empty context and only the issue
   number. It implements the issue, then follows `/finish` up to the PR. It never creates a branch or
