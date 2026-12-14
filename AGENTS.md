@@ -2,6 +2,7 @@
 
 diffview is a local tool (CLI + web view) for a human to verify code produced by AI agents
 before opening a PR. Goals and V1 decisions: `VISION.md` and `SPEC-V1.md`.
+Components, shared model, invariants and criticality map: `ARCHITECTURE.md` (read it before changing `src/`, `tests/` or `web/`).
 
 ## Project conventions
 
