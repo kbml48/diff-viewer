@@ -34,6 +34,7 @@
   <!-- Files installed by `diffview init`, embedded from templates/ so the repository file stays the only source. -->
   <ItemGroup>
     <EmbeddedResource Include="../../templates/diffview.yml" LogicalName="Diffview.Templates.diffview.yml" />
+    <EmbeddedResource Include="../../templates/agents-contract.md" LogicalName="Diffview.Templates.agents-contract.md" />
   </ItemGroup>
 
   <ItemGroup>
