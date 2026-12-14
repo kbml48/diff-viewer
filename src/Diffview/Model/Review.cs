@@ -9,8 +9,9 @@ internal sealed record Review(
     IReadOnlyList<Commit> Commits,
     IRepositoryReader Repository)
 {
-    // Throws ReviewRangeException when the range cannot be computed, GitCommandException or
-    // GitNotFoundException when Git fails afterwards: the CLI reports them with exit code 2.
+    // Throws ReviewRangeException when the range cannot be computed, then GitCommandException or
+    // GitNotFoundException when Git fails, InvalidDataException when its output is unexpected:
+    // the CLI reports any exception with exit code 2.
     public static Review Load(GitRunner git, string? branch, string? baseRef)
     {
         var range = ReviewRange.Resolve(git, branch, baseRef);

@@ -22,8 +22,10 @@ internal static class CheckText
         output.WriteLine(verdict == Verdict.Pass ? "Verdict: pass" : "Verdict: fail");
     }
 
-    // One finding per line, even if a Git path or a message quoting the branch holds a line break.
-    private static string OneLine(string text) => text.ReplaceLineEndings(" ");
+    // One finding per line, even if a Git path or a message quoting the branch holds a line break, and no
+    // terminal escape sequence: a path of the reviewed branch could otherwise move the cursor and erase lines.
+    private static string OneLine(string text) =>
+        string.Concat(text.ReplaceLineEndings(" ").Select(character => char.IsControl(character) ? ' ' : character));
 
     private static string Label(Severity severity) => severity switch
     {

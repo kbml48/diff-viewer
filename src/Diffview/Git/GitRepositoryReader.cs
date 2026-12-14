@@ -6,8 +6,11 @@ internal sealed class GitRepositoryReader(GitRunner git, string gitCommonDir) : 
 {
     public string? ReadFileAt(string sha, string path)
     {
-        // `--batch` reads one object name per line: a line break would make it read two names.
-        if (sha.Contains('\n', StringComparison.Ordinal) || path.Contains('\n', StringComparison.Ordinal))
+        // `--batch` reads one object name per line and drops a final CR: a line break, CR or NUL would make
+        // it read another name. In "<rev>:<path>", a path starting with "./" or "../" is resolved from the
+        // working directory, not from the repository root.
+        if ($"{sha}{path}".IndexOfAny(['\n', '\r', '\0']) >= 0 || path.StartsWith("./", StringComparison.Ordinal)
+            || path.StartsWith("../", StringComparison.Ordinal))
         {
             throw new ArgumentException($"Invalid object name '{sha}:{path}'.");
         }

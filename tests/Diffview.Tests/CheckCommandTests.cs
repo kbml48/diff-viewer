@@ -101,11 +101,11 @@ public class CheckCommandTests
     }
 
     [Fact]
-    public void LineBreaksInAFindingAreNotPrinted()
+    public void LineBreaksAndControlCharactersInAFindingAreNotPrinted()
     {
-        var (_, output) = Run(new FakeAnalysis("first", new Finding(Severity.Info, "two\nlines", "odd\r\npath")));
+        var (_, output) = Run(new FakeAnalysis("first", new Finding(Severity.Info, "two\nlines\u001b[2K", "odd\r\npath")));
 
-        Assert.Contains("INFO [first] odd path: two lines\n", output.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains("INFO [first] odd path: two lines [2K\n", output.ReplaceLineEndings("\n"), StringComparison.Ordinal);
     }
 
     [Fact]

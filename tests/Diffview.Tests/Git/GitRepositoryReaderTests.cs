@@ -40,6 +40,31 @@ public sealed class GitRepositoryReaderTests : IDisposable
     }
 
     [Fact]
+    public void ReturnsNullForASubmodule()
+    {
+        _repo.WriteFile("a.txt", "a\n");
+        var first = _repo.Commit("Add a file", "Body.");
+        _repo.Git.Run("update-index", "--add", "--cacheinfo", $"160000,{first},sub");
+        _repo.Git.Run("commit", "--message", "Add a submodule");
+
+        Assert.Null(_reader.ReadFileAt(_repo.Git.Run("rev-parse", "HEAD").Trim(), "sub"));
+    }
+
+    [Theory]
+    [InlineData("a\nb")]
+    [InlineData("a\r")]
+    [InlineData("a\0")]
+    [InlineData("./a.txt")]
+    [InlineData("../a.txt")]
+    public void RefusesANameCatFileWouldReadDifferently(string path)
+    {
+        _repo.WriteFile("a.txt", "a\n");
+        var sha = _repo.Commit("Add a file", "Body.");
+
+        Assert.Throws<ArgumentException>(() => _reader.ReadFileAt(sha, path));
+    }
+
+    [Fact]
     public void ReadsAFileUnderTheCommonDirOrReturnsNull()
     {
         Directory.CreateDirectory(Path.Combine(_commonDir, "diffview"));
