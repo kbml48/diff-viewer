@@ -82,27 +82,25 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   with an open PR or a task session in progress), creates one worktree per issue outside the repository
   (`git worktree add --no-track -b <type>/<n>-<slug> <dir> origin/main`) and starts a task session
   in it. It then watches each PR, relaunches a task session once per cause (conflict, failing check),
-  reports a task waiting for the human or blocked in a comment on its issue, and removes the herdr
-  workspace, the worktree, the task sessions and the branch after the merge. It rebuilds its state
-  from Git, GitHub and herdr and compacts its context after each cycle. A blocked task stays blocked:
-  resume its session by hand, or close its herdr workspace (`herdr workspace close <workspace id>`;
-  `herdr workspace list` gives its label, `task-<n>`) and delete its task sessions
-  (`opencode session delete <session id>`; `opencode session list --format json` gives their
-  directory), worktree, local branch and remote branch so that the issue becomes a candidate
-  again (starting it again unblocks it).
-  It requires [herdr](https://github.com/herdrdev/herdr) (installation: <https://herdr.dev/tui/docs/install/>),
-  its OpenCode plugin (`herdr integration install opencode`, which reports the agent states) and a
-  running herdr server (`herdr`, or a systemd user service `herdr.service` running `herdr server`)
-  whose `PATH` contains `opencode`.
-- Task session (`/task <issue number>`): an opencode TUI that the orchestrator starts in the worktree,
-  in a herdr workspace and agent both named `task-<n>`, with an empty context and only the issue
-  number. It implements the issue, then follows `/finish` up to the PR. It never creates a branch or
-  touches `main`, and resolves conflicts by merging `origin/main`: a rebase would need a force push.
-  Such a PR can only be squash-merged. The human can open its workspace (`herdr`) at any time, read
-  it and write in it; typing does not change its state, so the orchestrator may prompt an idle
-  session (relaunch after a conflict or failing checks) while the human types. A permission request
-  (control files) waits for the human's answer: the orchestrator comments on the issue and waits.
-  A rejected request stops the task as blocked.
+  reports a task waiting for the human or blocked in a comment on its issue, and removes the
+  herdr-core terminal, the worktree, the task sessions and the branch after the merge. It rebuilds
+  its state from Git, GitHub and herdr-core and compacts its context after each cycle. A blocked
+  task stays blocked: resume its session by hand, or end its terminal (`hc kill`, then `hc rm`,
+  `<repo>-task-<n>`) and delete its task sessions (`opencode session delete <session id>`;
+  `opencode session list --format json` gives their directory), worktree, local branch and remote
+  branch so that the issue becomes a candidate again (starting it again unblocks it).
+  It requires [herdr-core](https://github.com/herdrdev/herdr-core) (`hc`, installation:
+  <https://herdr.dev/core>), whose login shell `PATH` contains `opencode`. The Herdr app (desktop
+  or phone, connected to the machine over SSH) is the dashboard of the task sessions.
+- Task session (`/task <issue number>`): an opencode TUI that the orchestrator starts in the
+  worktree, as the herdr-core terminal `<repo>-task-<n>` running the opencode session
+  `ses_<repo>-task-<n>`, with an empty context and only the issue number. It implements the issue,
+  then follows `/finish` up to the PR. It never creates a branch or touches `main`, and resolves
+  conflicts by merging `origin/main`: a rebase would need a force push. Such a PR can only be
+  squash-merged. The human can open it from the Herdr app at any time, read it and write in it:
+  the orchestrator only types into an idle session, after the human's unfinished draft. A
+  permission request (control files) waits for the human's answer: the orchestrator comments on
+  the issue and waits. A rejected request stops the task as blocked.
 - `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose
   dependencies are closed, asks for confirmation and creates its branch from `origin/main` in the
   current checkout, which may be a worktree. For working by hand, without the orchestrator.
