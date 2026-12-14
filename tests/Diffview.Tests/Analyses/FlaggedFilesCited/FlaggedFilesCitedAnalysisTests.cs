@@ -35,6 +35,9 @@ public sealed class FlaggedFilesCitedAnalysisTests
     [InlineData(".github/workflows/ci.yml", "Changes the workflows in .github/workflows/.")]
     [InlineData(".github/workflows/ci.yml", "Changes the workflows in .github/workflows")]
     [InlineData(".github/workflows/ci.yml", "Everything under .github is touched")]
+    [InlineData("My App/My App.csproj", "Changes `My App/My App.csproj`.")]
+    [InlineData("deploy/prod (old)/main.tf", "Changes deploy/prod (old) too")]
+    [InlineData("scripts/check", "path=scripts/check|other")]
     public void ThePathOrAParentFolderIsACitation(string path, string body) => Assert.True(Cited(path, body));
 
     [Theory]
@@ -52,6 +55,7 @@ public sealed class FlaggedFilesCitedAnalysisTests
         var finding = Assert.Single(Run([File("Dockerfile")], Commit("Why the change is made.", "Dockerfile")).Findings);
         Assert.Equal(Severity.Failure, finding.Severity);
         Assert.Equal("Dockerfile", finding.Path);
+        Assert.Contains("(0123456)", finding.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -92,6 +96,7 @@ public sealed class FlaggedFilesCitedAnalysisTests
     {
         Assert.Empty(Run([File("notes.txt", ".env")], Commit("Moves .env out of the way.", "notes.txt")).Findings);
         Assert.Empty(Run([File("notes.txt", ".env")], Commit("Writes notes.txt first.", ".env")).Findings);
-        Assert.Single(Run([File("notes.txt", ".env")], Commit("Why.", "notes.txt")).Findings);
+        var finding = Assert.Single(Run([File("notes.txt", ".env")], Commit("Why.", "notes.txt")).Findings);
+        Assert.Contains("renamed from .env", finding.Message, StringComparison.Ordinal);
     }
 }

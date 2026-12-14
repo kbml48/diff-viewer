@@ -112,6 +112,22 @@ public class CheckCommandTests
     }
 
     [Fact]
+    public void RealProcessFailsOnAnUncitedFlaggedFile()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("Add a file", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("Dockerfile", "FROM scratch\n");
+        repo.Commit("build: add the container image", "Commit of the branch.");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.CheckFailed, exitCode);
+        Assert.Contains("FAILURE [flagged-files-cited] Dockerfile: Flagged file not cited", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RealProcessFailsOnAVagueCommitOfTheBranch()
     {
         using var repo = new TestRepo();
