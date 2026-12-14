@@ -8,6 +8,7 @@ namespace Diffview.Tests.Git;
 internal sealed class TestRepo : IDisposable
 {
     private readonly string _root;
+    private readonly Dictionary<string, string> _isolatedEnvironment;
 
     public TestRepo()
     {
@@ -16,12 +17,12 @@ internal sealed class TestRepo : IDisposable
         Directory.CreateDirectory(RepositoryPath);
         var globalConfig = Path.Combine(_root, "gitconfig");
         File.WriteAllText(globalConfig, "");
-        var isolatedEnvironment = new Dictionary<string, string>
+        _isolatedEnvironment = new Dictionary<string, string>
         {
             ["GIT_CONFIG_GLOBAL"] = globalConfig,
             ["GIT_CONFIG_NOSYSTEM"] = "1",
         };
-        Git = new GitRunner(RepositoryPath, environment: isolatedEnvironment);
+        Git = GitAt(RepositoryPath);
 
         Git.Run("init", "--initial-branch=main");
         Git.Run("config", "user.name", "Test Author");
@@ -32,6 +33,9 @@ internal sealed class TestRepo : IDisposable
     public string RepositoryPath { get; }
 
     public GitRunner Git { get; }
+
+    // A runner in another directory of this test (a worktree), with the same isolated configuration.
+    public GitRunner GitAt(string directory) => new(directory, environment: _isolatedEnvironment);
 
     public void WriteFile(string relativePath, string content)
     {

@@ -5,22 +5,36 @@ using System.Text;
 namespace Diffview.Git;
 
 // The only way diffview calls Git (SPEC-V1.md, "Accès Git"): the `git` binary in a subprocess,
-// never through a shell, for read-only commands. diffview must never run code from the reviewed
-// repository, so every call carries the options below.
+// never through a shell. Production code only runs read-only commands (the test fixture also writes).
+// diffview must never run code from the reviewed repository, so every call carries the options below.
+// Not covered: clean/smudge filters, which Git can run when it reads working tree files (#103).
 internal sealed class GitRunner(
     string workingDirectory,
     string gitExecutable = "git",
     IReadOnlyDictionary<string, string>? environment = null)
 {
-    // Passed before the subcommand on every call. core.fsmonitor names a hook that Git runs on
-    // commands reading the working tree (status, diff): repository configuration must not start it.
-    private static readonly string[] _globalOptions = ["-c", "core.fsmonitor=false"];
+    // Passed before the subcommand on every call, each disabling a program named by the repository
+    // configuration: core.fsmonitor is a hook run by commands reading the working tree (status, diff);
+    // log.showSignature makes log and show start gpg.program to verify signed commits.
+    private static readonly string[] _globalOptions =
+        ["-c", "core.fsmonitor=false", "-c", "log.showSignature=false"];
 
     // Passed right after the subcommand for the commands that can print a patch. They disable the
     // external diff drivers (diff.external, diff.<driver>.command) and the textconv filters
     // (diff.<driver>.textconv), both commands taken from the repository configuration.
+    // The list is closed: a caller using another subcommand that runs them (blame, format-patch,
+    // range-diff) must add it here first.
     private static readonly string[] _patchOptions = ["--no-ext-diff", "--no-textconv"];
     private static readonly HashSet<string> _patchSubcommands = ["diff", "show", "log"];
+
+    // Variables that would make Git use another repository, index or configuration than the working
+    // directory's, inherited for example when diffview runs from a Git hook.
+    private static readonly string[] _locationVariables =
+    [
+        "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+        "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_CONFIG", "GIT_CONFIG_PARAMETERS",
+        "GIT_CONFIG_COUNT",
+    ];
 
     public string WorkingDirectory { get; } = workingDirectory;
 
@@ -40,6 +54,10 @@ internal sealed class GitRunner(
         foreach (var argument in BuildArguments(subcommand, arguments))
         {
             startInfo.ArgumentList.Add(argument);
+        }
+        foreach (var name in _locationVariables)
+        {
+            startInfo.Environment.Remove(name);
         }
         // Git never waits for credentials typed in a terminal that nobody watches.
         startInfo.Environment["GIT_TERMINAL_PROMPT"] = "0";
@@ -70,7 +88,8 @@ internal sealed class GitRunner(
         {
             return [];
         }
-        return output.TrimEnd('\0').Split('\0');
+        // Only the final terminator is removed: an empty last record stays a record.
+        return (output.EndsWith('\0') ? output[..^1] : output).Split('\0');
     }
 
     private static IEnumerable<string> BuildArguments(string subcommand, string[] arguments) =>
@@ -80,6 +99,11 @@ internal sealed class GitRunner(
 
     private Process StartProcess(ProcessStartInfo startInfo)
     {
+        // Process.Start reports a missing working directory like a missing executable.
+        if (!Directory.Exists(WorkingDirectory))
+        {
+            throw new DirectoryNotFoundException($"Git working directory not found: {WorkingDirectory}");
+        }
         try
         {
             return Process.Start(startInfo)
