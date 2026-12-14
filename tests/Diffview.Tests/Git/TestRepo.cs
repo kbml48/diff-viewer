@@ -1,0 +1,71 @@
+using Diffview.Git;
+
+namespace Diffview.Tests.Git;
+
+// A real temporary Git repository for integration tests (AGENTS.md, "Testing strategy"),
+// deleted on Dispose. It ignores the Git configuration of the machine (global and system files),
+// so a developer's hooks, signing or default branch settings cannot change the results.
+internal sealed class TestRepo : IDisposable
+{
+    private readonly string _root;
+
+    public TestRepo()
+    {
+        _root = Path.Combine(Path.GetTempPath(), "diffview-tests", Guid.NewGuid().ToString("N"));
+        RepositoryPath = Path.Combine(_root, "repo");
+        Directory.CreateDirectory(RepositoryPath);
+        var globalConfig = Path.Combine(_root, "gitconfig");
+        File.WriteAllText(globalConfig, "");
+        var isolatedEnvironment = new Dictionary<string, string>
+        {
+            ["GIT_CONFIG_GLOBAL"] = globalConfig,
+            ["GIT_CONFIG_NOSYSTEM"] = "1",
+        };
+        Git = new GitRunner(RepositoryPath, environment: isolatedEnvironment);
+
+        Git.Run("init", "--initial-branch=main");
+        Git.Run("config", "user.name", "Test Author");
+        Git.Run("config", "user.email", "author@example.com");
+        Git.Run("config", "core.autocrlf", "false");
+    }
+
+    public string RepositoryPath { get; }
+
+    public GitRunner Git { get; }
+
+    public void WriteFile(string relativePath, string content)
+    {
+        var fullPath = Path.Combine(RepositoryPath, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, content);
+    }
+
+    // Stages every change and commits it; returns the full sha of the new commit.
+    public string Commit(string title, string body)
+    {
+        Git.Run("add", "--all");
+        Git.Run("commit", "--message", title, "--message", body);
+        return Git.Run("rev-parse", "HEAD").Trim();
+    }
+
+    // Creates the branch from HEAD and checks it out.
+    public void CreateBranch(string name) => Git.Run("switch", "--create", name);
+
+    // Creates the branch from HEAD in a new worktree, outside the repository; returns its path.
+    public string AddWorktree(string branch)
+    {
+        var worktreePath = Path.Combine(_root, "worktrees", branch);
+        Git.Run("worktree", "add", "-b", branch, worktreePath);
+        return worktreePath;
+    }
+
+    public void Dispose()
+    {
+        // Git writes its objects read-only, which Directory.Delete refuses on Windows.
+        foreach (var file in Directory.EnumerateFiles(_root, "*", SearchOption.AllDirectories))
+        {
+            File.SetAttributes(file, FileAttributes.Normal);
+        }
+        Directory.Delete(_root, recursive: true);
+    }
+}
