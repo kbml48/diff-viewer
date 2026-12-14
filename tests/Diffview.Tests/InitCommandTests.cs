@@ -93,8 +93,8 @@ public sealed class InitCommandTests : IDisposable
     [InlineData("\r\n")]
     public void ReplacesAnExistingSectionAndKeepsEveryOtherByte(string eol)
     {
-        var before = $"\uFEFF# Agents{eol}Mention of <!-- diffview:contract:begin --> in prose.{eol}{eol}";
-        var after = $"{eol}{eol}## After{eol}";
+        var before = "\uFEFF";
+        var after = $"{eol}{eol}## After{eol}Mention of <!-- diffview:contract:begin --> in prose.{eol}";
         _repo.WriteFile("AGENTS.md", $"{before}<!-- diffview:contract:begin v0 — old -->{eol}old{eol}<!-- diffview:contract:end -->{after}");
 
         var (exitCode, _, _) = RunDiffview(_repo.RepositoryPath, "init");
@@ -138,6 +138,26 @@ public sealed class InitCommandTests : IDisposable
         Assert.Equal(agents, ReadText("AGENTS.md"));
         Assert.False(File.Exists(ConfigPath));
         Assert.False(File.Exists(Path.Combine(_repo.RepositoryPath, "CLAUDE.md")));
+    }
+
+    [Fact]
+    public void KeepsTheContractWhenClaudeIsALinkToAgents()
+    {
+        _repo.WriteFile("AGENTS.md", "# Agents\n");
+        try
+        {
+            File.CreateSymbolicLink(Path.Combine(_repo.RepositoryPath, "CLAUDE.md"), "AGENTS.md");
+        }
+        catch (Exception exception) when (exception is UnauthorizedAccessException or IOException)
+        {
+            Assert.Skip($"Symbolic links are not available here: {exception.Message}");
+        }
+
+        var (exitCode, output, _) = RunDiffview(_repo.RepositoryPath, "init");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal("# Agents\n\n" + Contract, ReadText("AGENTS.md"));
+        Assert.Contains("CLAUDE.md already refers to AGENTS.md: left unchanged.", output, StringComparison.Ordinal);
     }
 
     [Fact]

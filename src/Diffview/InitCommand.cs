@@ -41,11 +41,13 @@ internal static class InitCommand
         // Computed before writing anything: a marker error leaves every file unchanged.
         var agents = new TextFile(Path.Combine(repositoryRoot, "AGENTS.md"));
         var claude = new TextFile(Path.Combine(repositoryRoot, "CLAUDE.md"));
-        string newAgents, newClaude;
+        string newAgents;
+        string? newClaude;
         try
         {
             newAgents = AgentFiles.WriteContract(agents.Read(), ReadContractTemplate());
-            newClaude = AgentFiles.WriteClaudeReference(claude.Read());
+            // A CLAUDE.md linked to AGENTS.md already refers to it, and writing it would overwrite the contract.
+            newClaude = claude.IsSameFileAs(agents) ? null : AgentFiles.WriteClaudeReference(claude.Read());
         }
         catch (AgentFileException exception)
         {
@@ -57,7 +59,7 @@ internal static class InitCommand
         output.WriteLine(agents.Write(newAgents)
             ? "Wrote the diffview contract in AGENTS.md."
             : "AGENTS.md already contains the current contract: left unchanged.");
-        output.WriteLine(claude.Write(newClaude)
+        output.WriteLine(newClaude is not null && claude.Write(newClaude)
             ? $"Added `{AgentFiles.ClaudeReference}` to CLAUDE.md."
             : "CLAUDE.md already refers to AGENTS.md: left unchanged.");
         return ExitCodes.Success;
@@ -111,9 +113,11 @@ internal static class InitCommand
         return reader.ReadToEnd();
     }
 
-    // A UTF-8 text file rewritten byte for byte: its byte order mark, if any, is kept.
+    // A UTF-8 text file rewritten byte for byte: its byte order mark, if any, is kept but hidden
+    // from the text logic, so that a marker on the first line is still at the start of a line.
     private sealed class TextFile(string path)
     {
+        private static readonly byte[] _byteOrderMark = [0xEF, 0xBB, 0xBF];
         private bool _hasByteOrderMark;
         private string? _content;
 
@@ -125,17 +129,26 @@ internal static class InitCommand
                 return null;
             }
             var bytes = File.ReadAllBytes(path);
-            var preamble = _utf8.Preamble;
-            _hasByteOrderMark = bytes.AsSpan().StartsWith(preamble);
+            _hasByteOrderMark = bytes.AsSpan().StartsWith(_byteOrderMark);
             try
             {
-                _content = _utf8.GetString(bytes.AsSpan(_hasByteOrderMark ? preamble.Length : 0));
+                _content = _utf8.GetString(bytes.AsSpan(_hasByteOrderMark ? _byteOrderMark.Length : 0));
             }
             catch (DecoderFallbackException)
             {
                 throw new AgentFileException($"{Path.GetFileName(path)} is not valid UTF-8");
             }
             return _content;
+        }
+
+        public bool IsSameFileAs(TextFile other) =>
+            string.Equals(FinalPath(), other.FinalPath(), StringComparison.Ordinal);
+
+        // Resolving a path that is not a link throws when the file does not exist.
+        private string FinalPath()
+        {
+            var file = new FileInfo(path);
+            return file.LinkTarget is null ? file.FullName : file.ResolveLinkTarget(returnFinalTarget: true)!.FullName;
         }
 
         // Writes only a changed content, so that a second init does not touch the file at all.
@@ -146,7 +159,7 @@ internal static class InitCommand
                 return false;
             }
             var bytes = _utf8.GetBytes(content);
-            File.WriteAllBytes(path, _hasByteOrderMark ? [.. _utf8.Preamble, .. bytes] : bytes);
+            File.WriteAllBytes(path, _hasByteOrderMark ? [.. _byteOrderMark, .. bytes] : bytes);
             return true;
         }
     }
