@@ -157,7 +157,16 @@
         }
       },
       "diffview": {
-        "type": "Project"
+        "type": "Project",
+        "dependencies": {
+          "System.CommandLine": "[3.0.1, )"
+        }
+      },
+      "System.CommandLine": {
+        "type": "CentralTransitive",
+        "requested": "[3.0.1, )",
+        "resolved": "3.0.1",
+        "contentHash": "lkqtQZGPFAeKvizrKh+j8VXebU3eKAPLx/Va1mgWuljZ5960DzoaqSoX6rSLxANFAboA0J2Le0Y0We1gXh1Lyw=="
       }
     }
   }
