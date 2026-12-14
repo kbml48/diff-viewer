@@ -26,15 +26,17 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
    and check with `diffview check` when the `diffview` command exists.
 6. Pull request. Push with `git push -u origin HEAD` (never force). Open it with
    `gh pr create --base main --title <title> --body-file <file>` (`gh pr create` does not apply the
-   template by itself):
+   template by itself), `<file>` written outside the working tree, e.g.
+   `$(git rev-parse --git-common-dir)/diffview/pr-body.md`:
    - title: follows the commit convention (checked by the CI), summarising the whole branch;
    - body: `.github/pull_request_template.md`, every section filled in its order, its comments
      removed, `Closes #<number>` completed. In particular:
-     - "Approach" names the file and the type/function of each step;
-     - "Files changed" lists every file of `git diff --name-only origin/main...HEAD`;
+     - "Approach" names the file and the type/function (or the section, for docs) of each step;
+     - "Files changed" lists every file of `git diff --name-only origin/main...HEAD` (lockfiles and
+       trivial edits may share a row);
      - "Review map and volume" contains the output of `scripts/review-map` run on the final commit;
      - "Verification" gives the result of each step, the steps not available yet, the review
-       verdict and the findings left as is.
+       verdict and the findings left as is, and ends with the real report path (sha included).
 
    If a pull request already exists for the branch (`gh pr view`), push and update its body
    with `gh pr edit --body-file <file>` instead, keeping the same template.

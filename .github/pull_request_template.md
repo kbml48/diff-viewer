@@ -22,9 +22,9 @@ Only real choices: not what the issue already imposes. -->
 
 <!-- How the problem is solved, so that the diff reads as the expected implementation of a known plan.
 Describe the flow from input to output as numbered steps, each naming the file and the
-type/function that does it, e.g.:
+type/function that does it (or the section, for a docs or config change), e.g.:
 
-1. `CheckCommand.Run` (`src/Diffview/CheckCommand.cs`) loads the review from Git.
+1. `CheckCommand.Run` (`src/Diffview/CheckCommand.cs`) runs every analysis on the review.
 2. For each changed file, `FileFlags.Classify` (`src/Diffview/Analyses/FlaggedFiles/FileFlags.cs`)
    returns a control file, a critical point or null: control wins, a rename is judged on both paths.
 3. …
@@ -36,7 +36,8 @@ A small diagram (Mermaid or ASCII) is welcome when the flow branches. -->
 
 <!-- Every changed file, in review order: critical and unclassified first, then production, test,
 fixture, docs-config (categories of `scripts/review-map`, ARCHITECTURE.md "Criticality map").
-Say what changed in it, not a paraphrase of the diff. Group lockfiles and trivial edits on one row. -->
+Say what changed in it, not a paraphrase of the diff. Every file appears: lockfiles and trivial edits
+may share one row. -->
 
 | File | Category | What changed |
 | ---- | -------- | ------------ |
@@ -72,6 +73,7 @@ noticed on the way (#n), or "None". -->
 | security-scan   |        |
 | code-review     |        |
 
-<!-- Steps not available yet, the review verdict, and the findings left as is (with the reason). -->
+<!-- Steps not available yet, the review verdict, and the findings left as is (with the reason).
+Replace the report path below with the real one, sha included. -->
 
 Report: `$(git rev-parse --git-common-dir)/diffview/<sha>.json`
