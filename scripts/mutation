@@ -19,8 +19,11 @@ readonly output=$PWD/artifacts/mutation
 
 merge_base=$(git merge-base "$base" HEAD)
 # Without a commit range, git diff compares with the working tree: uncommitted changes are mutated too.
-# -z: paths with special characters are not quoted, so they still match the --mutate patterns.
-mapfile -d '' -t changed < <(git diff -z --name-only --diff-filter=AMR "$merge_base" -- 'src/*.cs')
+# -z: paths with non-ASCII characters are not quoted, so they still match the --mutate patterns
+# (glob characters such as [ or * in a file name are still read as patterns by Stryker).
+# The list goes through a variable: a failure inside a process substitution would go unnoticed.
+changed_list=$(git diff -z --name-only --diff-filter=AMR "$merge_base" -- 'src/*.cs' | tr '\0' '\n')
+mapfile -t changed < <(printf '%s' "$changed_list")
 if ((${#changed[@]} == 0)); then
   printf '### Mutation testing (no threshold)\n\n'
   echo "No C# file of src/ changed since $base: nothing to mutate."
@@ -33,6 +36,8 @@ for file in "${changed[@]}"; do
 done
 
 dotnet tool restore >&2
+# A report left by an earlier run must never be read as the result of this one.
+rm -rf "$output/reports"
 # --break-at 0: the score never fails the run. The MTP runner of Stryker is in preview: it is the
 # only one that runs xunit v3 tests on Microsoft.Testing.Platform (global.json).
 (cd "$test_project" && dotnet stryker --test-runner mtp --break-at 0 "${mutate[@]}" \
