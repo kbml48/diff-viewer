@@ -28,7 +28,8 @@ internal sealed class SplitAnalysis : IAnalysis
                 commit.Files.Sum(file => ReviewVolume.LinesOf(file.Path, file.Additions, file.Deletions))))];
 
         // Lines count in the folder of the new path. Folders without any counted line (only lockfiles, pure
-        // renames or binaries) would not lighten the branch: they are left out.
+        // renames or binaries) would not lighten the branch: they are left out. A single folder is still shown:
+        // its volume tells the human that the split has to happen inside it.
         var byFolder = review.Files
             .GroupBy(file => ReviewVolume.TopLevelFolderOf(file.Path), StringComparer.Ordinal)
             .Select(group => new FolderVolume(group.Key, ReviewVolume.Of(group)))
@@ -57,7 +58,8 @@ internal sealed class SplitAnalysis : IAnalysis
 
 // ByCommit: every commit of the branch, oldest first, empty when the branch has fewer than two commits.
 // ByFolder: top-level folders ("." for the repository root) with at least one counted line, largest first,
-// ties by name. Volumes are changed lines, lockfiles excluded.
+// ties by name. Volumes are changed lines, lockfiles excluded. Commit volumes need not add up to the branch
+// volume: a change reverted by a later commit counts in both commits but not in the branch.
 internal sealed record SplitDetails(IReadOnlyList<CommitVolume> ByCommit, IReadOnlyList<FolderVolume> ByFolder);
 
 internal sealed record CommitVolume(string Sha, string Title, int Volume);

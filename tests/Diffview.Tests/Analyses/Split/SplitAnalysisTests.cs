@@ -95,11 +95,12 @@ public class SplitAnalysisTests
             File("README.md", 50),
             File("web/package-lock.json", 900),
             File("lib/new.cs", 0, oldPath: "old/new.cs"),
+            File("app/moved.cs", 5, 5, oldPath: "legacy/moved.cs"),
         ]);
 
         var details = Assert.IsType<SplitDetails>(result.Details);
         Assert.Equal(
-            [new FolderVolume("src", 200), new FolderVolume(".", 50), new FolderVolume("tests", 50)],
+            [new FolderVolume("src", 200), new FolderVolume(".", 50), new FolderVolume("tests", 50), new FolderVolume("app", 10)],
             details.ByFolder);
     }
 }
