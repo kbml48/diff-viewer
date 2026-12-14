@@ -118,19 +118,28 @@ environment error.
 
 ## Invariants
 
+Each invariant names the test that checks it; an invariant without a test is checked by review only.
+The architecture tests (`tests/Diffview.Tests/Architecture/InvariantTests.cs`) read references from the
+compiled code: the compiler inlines a `const`, so reading one is not seen as a reference.
+
 1. **`GitRunner` is the only access to Git.** No other class starts `git` or reads `.git` internals. The one
    direct file read is the Git implementation of `IRepositoryReader`, for files under
    `GitCommonDir/diffview/`. In `src/Diffview`, only `Diffview.Git` starts processes, with one named exception:
    opening the browser in `Diffview.Server` (T20). Tests may start processes (`diffview` end-to-end).
+   Test: `InvariantTests.Invariant1OnlyGitStartsProcessesExceptTheBrowserOpeningInServer` (processes only).
 2. **diffview is read-only** on the reviewed repository, except `init`, which only writes `.diffview.yml`,
    `AGENTS.md` and `CLAUDE.md`. It never runs the repository's code (`GitRunner` options), except Git
    clean/smudge filters, not covered yet (#103).
+   Test: none for read-only; `GitRunnerTests` checks that the diff drivers, textconv filters and signature
+   program configured in the repository are not run.
 3. **The registry is the only place two analysis PRs touch**: adding an analysis adds a folder and one
    line in `Analyses.cs`.
+   Test: none (review).
 4. **Analyses are independent**: each one reads only the `Review`, never another analysis or its result.
    Named exceptions: `Split` reuses the volume computation of `Volume` (T8), `FlaggedFilesCited` reuses the
    classification of `FlaggedFiles` (T11). Code shared more widely moves to `Model`, `Git` or
    `Configuration`.
+   Test: `InvariantTests.Invariant4AnalysesDoNotReferenceEachOtherExceptTheNamedExceptions`.
 5. **Dependencies follow the flow** (allowed references, checked on types, not on `using`):
    - `Git`: nothing of diffview;
    - `Model` and `Configuration`: `Git`;
@@ -143,10 +152,14 @@ environment error.
    - `Server`: `Output`, the registry, `Model`, `Git`, `Configuration`, `Report`;
    - CLI (root namespace `Diffview`, including `ExitCodes`): everything. Nothing depends on the CLI or
      `Server`; only the CLI maps a `Verdict` to an exit code.
+   Test: `InvariantTests.Invariant5DependenciesFollowTheFlow`, one case per namespace above (the exit code
+   mapping: review).
 6. **One definition per standard list**: lockfiles (`Git`, T4), control files and critical points
    (`FlaggedFiles`, T9), commit types and vague summaries (`Readability`, T10).
+   Test: none (review).
 7. **The server listens on `127.0.0.1` only**, rejects foreign `Host` headers and only serves paths of
    the review (T20, T21).
+   Test: none yet; written with the server (T20, T21).
 
 ## Criticality map
 
