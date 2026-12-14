@@ -27,8 +27,9 @@ being expanded as a command.
    issue (no milestone), not part of the branch.
 5. Follow `.opencode/commands/finish.md` from step 1 to step 7: contract steps, `reviewer`
    sub-agent, execution report, push, PR.
-6. A permission request is rejected in a session without a terminal (for example editing a control
-   file). Do not work around it: stop and report it as a blocker.
+6. A permission request (for example editing a control file) waits for the human's answer; in a
+   session without a terminal, it is rejected. If it is rejected, do not work around it: stop and
+   report it as a blocker.
 7. End your answer with exactly one of these lines, followed by `Session: $OPENCODE_SESSION_ID`
    (read it with the shell):
    - `RESULT: pr <PR URL>` when the PR is open and up to date with the branch;
