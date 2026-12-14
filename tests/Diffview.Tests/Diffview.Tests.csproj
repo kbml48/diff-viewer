@@ -22,6 +22,10 @@
     <None Include="../../templates/diffview.yml" Link="templates/diffview.yml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../templates/agents-contract.md" Link="templates/agents-contract.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- The review map tests run the script on temporary repositories. -->
+  <ItemGroup>
+    <None Include="../../scripts/review-map" Link="scripts/review-map" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Diffview/Diffview.csproj" />
   </ItemGroup>

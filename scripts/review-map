@@ -1,0 +1,136 @@
+#!/usr/bin/env bash
+# Review map of a branch: its changed files grouped by criticality category, so that the reviewer of a
+# diffview pull request sees where to focus (ARCHITECTURE.md, "Criticality map").
+#
+# Usage: scripts/review-map [base]   (default: origin/main)
+#
+# Reads `git diff --numstat <base>...HEAD` (changes since the merge base, renames detected, a renamed
+# file classified by its new path) and prints on stdout a Markdown table: category, files, added and
+# deleted lines. Lockfiles get a row of their own and stay out of the volume, as in the contract
+# (SPEC-V1.md, "Volume de revue"). Paths that match no pattern are listed below the table.
+# Binary files count as 0 lines. Run it from anywhere inside the repository.
+# Requires bash >= 4.4 (mapfile -d), as shipped with Linux distributions and Git for Windows.
+set -euo pipefail
+
+readonly base=${1:-origin/main}
+
+# The criticality map: the only definition of its patterns, each row explained in ARCHITECTURE.md.
+# One row per line, `<category> <pattern>...`; rows are read in order and the first matching row wins.
+# Patterns are matched against the path from the repository root, in a subset of the .gitignore syntax:
+# a pattern containing a `/` is relative to the root, one without matches the file name at any depth;
+# a trailing `/` matches everything under a folder; `*` and `?` never match a `/`; `**/` matches any
+# number of folders. A path matching no row is `unclassified`: review it as critical.
+readonly map='
+fixture     tests/Diffview.Tests/Git/TestRepo.cs tests/Diffview.Tests/Fixtures/
+fixture     web/src/test-setup.ts
+test        web/src/**/*.test.ts web/src/**/*.test.tsx
+critical    templates/
+critical    src/Diffview/Diffview.csproj
+critical    .diffview.yml scripts/ .github/workflows/
+docs-config *.csproj packages.lock.json Directory.*.props nuget.config global.json diffview.slnx
+docs-config web/*.json web/*.config.* web/*.js web/.npmrc web/.nvmrc web/.prettierignore
+test        tests/Diffview.Tests/
+critical    src/Diffview/*.cs
+critical    src/Diffview/Git/ src/Diffview/Model/ src/Diffview/Analyses/ src/Diffview/Configuration/
+critical    src/Diffview/Report/ src/Diffview/Server/
+production  src/Diffview/Output/ web/src/api/samples/ web/src/ web/index.html
+docs-config *.md LICENSE .gitattributes .gitignore .editorconfig .github/ .opencode/ .githooks/
+'
+readonly categories=(critical production test fixture docs-config unclassified)
+
+# The standard lockfile list of the contract (SPEC-V1.md), matched on the file name.
+readonly lockfiles=' package-lock.json npm-shrinkwrap.json pnpm-lock.yaml yarn.lock bun.lock
+  packages.lock.json Cargo.lock poetry.lock uv.lock Pipfile.lock go.sum composer.lock Gemfile.lock '
+
+# Prints the extended regular expression that matches the paths selected by one pattern of the map.
+to_regex() {
+  local pattern=$1 regex='' char i
+  for ((i = 0; i < ${#pattern}; i++)); do
+    char=${pattern:i:1}
+    if [[ ${pattern:i:3} == '**/' ]]; then
+      regex+='(.*/)?'
+      ((i += 2))
+    elif [[ $char == '*' ]]; then
+      regex+='[^/]*'
+    elif [[ $char == '?' ]]; then
+      regex+='[^/]'
+    elif [[ '.+^$(){}|[]\' == *"$char"* ]]; then
+      regex+="\\$char"
+    else
+      regex+=$char
+    fi
+  done
+  if [[ $pattern == */* ]]; then regex="^$regex"; else regex="(^|/)$regex"; fi
+  if [[ $pattern == */ ]]; then printf '%s' "$regex"; else printf '%s$' "$regex"; fi
+}
+
+row_categories=()
+row_regexes=()
+while read -ra row; do
+  ((${#row[@]} > 0)) || continue
+  for pattern in "${row[@]:1}"; do
+    row_categories+=("${row[0]}")
+    row_regexes+=("$(to_regex "$pattern")")
+  done
+done <<<"$map"
+
+category_of() {
+  local i
+  for i in "${!row_regexes[@]}"; do
+    if [[ $1 =~ ${row_regexes[i]} ]]; then
+      printf '%s' "${row_categories[i]}"
+      return
+    fi
+  done
+  printf 'unclassified'
+}
+
+# Fails here, with Git's message, when the base does not exist: a failure inside the process
+# substitution below would go unnoticed.
+merge_base=$(git merge-base "$base" HEAD)
+# -z: paths are not quoted. A renamed file is the record `<added>\t<deleted>\t`, then its old and new
+# paths as two more records. The options override a configuration that would change the paths
+# (diff.relative) or disable rename detection (diff.renames).
+mapfile -d '' -t records < <(git -c core.fsmonitor=false diff --numstat -z -M --no-relative \
+  --no-ext-diff --no-textconv "$merge_base" HEAD)
+
+declare -A files=() added=() deleted=()
+for category in "${categories[@]}" lockfiles; do
+  files[$category]=0 added[$category]=0 deleted[$category]=0
+done
+unclassified=()
+for ((i = 0; i < ${#records[@]}; i++)); do
+  IFS=$'\t' read -r additions deletions path <<<"${records[i]}"
+  if [[ -z $path ]]; then
+    path=${records[i + 2]}
+    ((i += 2))
+  fi
+  # Binary files: `-` instead of line counts.
+  [[ $additions == - ]] && additions=0 deletions=0
+  if [[ $lockfiles == *[[:space:]]"${path##*/}"[[:space:]]* ]]; then
+    category=lockfiles
+  else
+    category=$(category_of "$path")
+  fi
+  [[ $category == unclassified ]] && unclassified+=("$path")
+  files[$category]=$((files[$category] + 1))
+  added[$category]=$((added[$category] + additions))
+  deleted[$category]=$((deleted[$category] + deletions))
+done
+
+volume=0
+echo '| Category | Files | Added | Deleted |'
+echo '| --- | ---: | ---: | ---: |'
+for category in "${categories[@]}"; do
+  echo "| $category | ${files[$category]} | ${added[$category]} | ${deleted[$category]} |"
+  volume=$((volume + added[$category] + deleted[$category]))
+done
+echo "| lockfiles (not in the volume) | ${files[lockfiles]} | ${added[lockfiles]} | ${deleted[lockfiles]} |"
+echo
+echo "Volume (lockfiles excluded): $volume changed lines."
+if ((${#unclassified[@]} > 0)); then
+  echo
+  echo 'Unclassified files, to review as critical and to add to the map in scripts/review-map:'
+  echo
+  printf -- '- `%s`\n' "${unclassified[@]}"
+fi

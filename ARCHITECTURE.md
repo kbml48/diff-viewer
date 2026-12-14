@@ -152,10 +152,13 @@ environment error.
 
 Where reviewers of diffview's own PRs should focus. `critical` here means diffview code that influences
 the verdict, exit codes or security; it is unrelated to the "critical points" diffview flags in the
-repositories it reviews. The review map (Q3) and the architecture tests (Q1) use these categories.
-Patterns follow `.gitignore` syntax, relative to the repository root (a pattern without `/` matches at
-any depth). Rows are read in order and the **first matching row wins**; a path matching no row is
-`unclassified`: Q3 lists it apart, and it is reviewed as critical until the map gets a row for it.
+repositories it reviews. The review map and the architecture tests (Q1) use these categories.
+The patterns are defined once, in `scripts/review-map`, which prints the review map of a branch
+(categories, files, lines) for its pull request; the table below explains them: change both together.
+Patterns are relative to the repository root (a pattern without `/` matches the file name at any depth;
+the syntax is described in the script). Rows are read in order and the **first matching row wins**;
+a path matching no row is `unclassified`: the review map lists it apart, and it is reviewed as critical
+until the map gets a row for it. Lockfiles get a row of their own in the review map, out of the volume.
 
 | Path | Category | Reason |
 |---|---|---|
@@ -177,7 +180,7 @@ any depth). Rows are read in order and the **first matching row wins**; a path m
 | `src/Diffview/Output/` | production | renders results computed elsewhere; the JSON contract of the web view |
 | `web/src/api/samples/` | production | the JSON contract shared by the server and the web view |
 | `web/src/`, `web/index.html` | production | displays the API; computes no verdict |
-| `*.md`, `LICENSE`, `.gitattributes`, `.gitignore`, `.editorconfig`, `scripts/`, `.github/`, `.opencode/`, `.githooks/` | docs-config | documentation, this repository's own configuration and tooling |
+| `*.md`, `LICENSE`, `.gitattributes`, `.gitignore`, `.editorconfig`, `.github/`, `.opencode/`, `.githooks/` | docs-config | documentation, this repository's own configuration and tooling |
 
 ## Decisions
 
