@@ -19,7 +19,7 @@ CLI (Program, System.CommandLine)          parses arguments, maps everything to 
  │       └─ Verdict.From(results)          Fail if at least one Failure finding, else Pass (T6)
  │
  └─ outputs (Diffview.Output)              one rendering for every consumer
-     ├─ `check`          text, exit code 0 / 1 (T6)
+     ├─ `check`          text; the CLI maps the verdict to exit code 0 / 1 (T6)
      ├─ `summary`        text, or `--json` (SummaryDto), exit code 0 (T16)
      ├─ `report`         `--schema` (T13), `--template` from Config (T15)
      └─ server (Diffview.Server)  /api/summary (= SummaryDto), /api/diff, /api/commits (T20–T22)
@@ -80,8 +80,9 @@ Vite proxies `/api` to the .NET server.
 `ExitCodes` is the only place where codes are defined: `0` success, `1` `check` failed, `2` usage or
 environment error.
 
+- **Invalid arguments → exit code `2`**: reported by the parser before any command runs, not as exceptions.
 - **Exception → exit code `2`**: anything that prevents building the `Review` or running the command:
-  invalid arguments, not a repository, Git missing or failing (`GitNotFoundException`,
+  not a repository, Git missing or failing (`GitNotFoundException`,
   `GitCommandException`), unresolvable range (`ReviewRangeException`), port in use, invalid base
   configuration for `report --template`. `Program.Run` catches what a command did not, prints
   `error: <message>` on stderr and returns `2`.
@@ -89,7 +90,8 @@ environment error.
   base and a missing, stale or invalid execution report. Analyses do not throw for such content.
 - An unexpected exception inside an analysis is a diffview bug: it propagates (exit code `2`), so a broken
   analysis can never produce a passing verdict.
-- `check` returns `1` when the verdict is `Fail`, else `0`. `summary` shows the verdict but returns `0` whatever it is.
+- `check` returns `1` when the verdict is `Fail`, else `0`. `summary` shows the verdict but returns `0`
+  whatever it is (T16): it informs, `check` gates.
 
 ## Server / web boundary
 
@@ -101,15 +103,18 @@ environment error.
 - TypeScript types are written by hand in one module, `web/src/api/types.ts` (T24), mirroring the DTOs.
   They stay aligned through a checked-in sample, `web/src/api/samples/summary.json`: a .NET test asserts
   that the JSON produced for a `TestRepo` has the same property names as the sample, and the web type check
-  imports the sample as a `Summary` value. A renamed field fails one side.
+  imports the sample as a `Summary` value. A renamed field fails one side. The comparison stops at each
+  `details` object, typed `unknown` in `types.ts` and narrowed by the view that reads it (T28): an analysis
+  PR never edits the sample, so invariant 3 holds.
 - The web view only displays: verdict, severities and order come from the API. Repository content (paths,
   messages, diff lines) is untrusted and rendered as text, never as HTML.
 
 ## Invariants
 
 1. **`GitRunner` is the only access to Git.** No other class starts `git` or reads `.git` internals. The one
-   direct file read is the Git implementation of `IRepositoryReader`, for files under `GitCommonDir/diffview/`. Only `Diffview.Git` starts processes,
-   with one named exception: opening the browser in `Diffview.Server` (T20).
+   direct file read is the Git implementation of `IRepositoryReader`, for files under
+   `GitCommonDir/diffview/`. Only `Diffview.Git` starts processes, with one named exception: opening the
+   browser in `Diffview.Server` (T20).
 2. **diffview is read-only** on the reviewed repository, except `init`, which only writes `.diffview.yml`,
    `AGENTS.md` and `CLAUDE.md`. It never runs the repository's code (`GitRunner` options), except Git
    clean/smudge filters, not covered yet (#103).
@@ -118,10 +123,15 @@ environment error.
 4. **Analyses are independent**: each one reads only the `Review`, never another analysis or its result.
    Named exceptions: `Split` reuses the volume computation of `Volume` (T8), `FlaggedFilesCited` reuses the
    classification of `FlaggedFiles` (T11). Code shared more widely moves to `Model`, `Git` or `Config`.
-5. **Dependencies follow the flow**: `Git` depends on nothing of diffview; `Model` on `Git`; `Config` on `Git`;
-   `Report` on `Git` and `Config` (the template lists the required steps); `Analyses` on `Model`, `Git`, `Config`, `Report`; `Output` on those; `Server` on
-   `Output` and below; the CLI on everything. Nothing depends on the CLI or the server (checked on type references: the CLI
-   lives in the root namespace `Diffview`, visible everywhere without `using`).
+5. **Dependencies follow the flow** (allowed references, checked on types, not on `using`):
+   - `Git`: nothing of diffview;
+   - `Model` and `Config`: `Git`;
+   - `Report`: `Git`, `Config` (the template lists the required steps);
+   - `Analyses`: `Model`, `Git`, `Config`, `Report`;
+   - `Output`: `Model`, `Git`, `Config`, `Report`, never `Analyses` (`Details` is serialized as an object);
+   - `Server`: `Output`, `Analyses` (the registry), `Model`, `Git`, `Config`, `Report`;
+   - CLI (root namespace `Diffview`, including `ExitCodes`): everything. Nothing depends on the CLI or
+     `Server`; only the CLI maps a `Verdict` to an exit code.
 6. **One definition per standard list**: lockfiles (`Git`, T4), control files and critical points
    (`FlaggedFiles`, T9), commit types and vague summaries (`Readability`, T10).
 7. **The server listens on `127.0.0.1` only**, rejects foreign `Host` headers and only serves paths of
@@ -132,7 +142,9 @@ environment error.
 Where reviewers of diffview's own PRs should focus. `critical` here means diffview code that influences
 the verdict, exit codes or security; it is unrelated to the "critical points" diffview flags in the
 repositories it reviews. The review map (Q3) and the architecture tests (Q1) use these categories.
-Rows are read in order and the **first matching row wins**; a path matching no row is `unclassified`.
+Patterns follow `.gitignore` syntax, relative to the repository root (a pattern without `/` matches at
+any depth). Rows are read in order and the **first matching row wins**; a path matching no row is
+`unclassified`.
 
 | Path | Category | Reason |
 |---|---|---|
@@ -140,7 +152,7 @@ Rows are read in order and the **first matching row wins**; a path matching no r
 | `web/src/test-setup.ts`, `web/src/api/samples/` | fixture | test setup and shared JSON samples |
 | `web/src/**/*.test.ts`, `web/src/**/*.test.tsx` | test | Vitest tests |
 | `templates/` | critical | embedded in the binary: what `init` writes, hence the rules `check` enforces |
-| `*.csproj`, `packages.lock.json`, `Directory.*.props`, `nuget.config`, `global.json`, `diffview.slnx`, `web/*.json`, `web/*.config.*`, `web/*.js`, `web/.npmrc`, `web/.nvmrc`, `web/.prettierignore` | docs-config | build and dependency settings (also flagged by diffview as dependencies) |
+| `*.csproj`, `packages.lock.json`, `Directory.*.props`, `nuget.config`, `global.json`, `diffview.slnx`, `web/*.json`, `web/*.config.*`, `web/*.js`, `web/.npmrc`, `web/.nvmrc`, `web/.prettierignore` | docs-config | build and dependency settings (also flagged by diffview as dependencies); `Diffview.csproj` also decides what is embedded: review embedding changes as critical |
 | `tests/Diffview.Tests/` | test | unit, integration and end-to-end tests |
 | `src/Diffview/*.cs` (`Diffview`) | critical | parses arguments and maps every outcome to an exit code |
 | `src/Diffview/Git/` | critical | the only access to Git; read-only and no-code-execution guarantees |
@@ -162,7 +174,7 @@ Rows are read in order and the **first matching row wins**; a path matching no r
 - **`IRepositoryReader` instead of passing `GitRunner` to analyses**: analyses stay unit-testable without
   Git and cannot run arbitrary Git commands.
 - **`DiffviewConfig` in `Config/`, not in `Analyses/Config/`**: `report --template` and the `Contract`
-  analysis need it, and the CLI must not depend on an analysis.
+  analysis need it, and `Report` must not depend on `Analyses`.
 - **Config and report problems are findings, not exceptions**, for `check` and `summary`: they must report
   every problem at once. `report --template` cannot build a skeleton without a valid config: exit code `2`.
 - **Hand-written TypeScript types plus a shared sample** rather than generated types (OpenAPI, TypeGen):
