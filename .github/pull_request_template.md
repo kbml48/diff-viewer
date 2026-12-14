@@ -1,30 +1,66 @@
-<!-- The title follows the commit convention: `<type>(<scope>): <summary>` (checked by the CI). -->
+<!-- The title follows the commit convention: `<type>(<scope>): <summary>` (checked by the CI).
+Write for a reviewer who has not read the issue nor the session: after this description, they must know
+what problem was solved, how, and which files to open. Delete the comments once a section is filled. -->
 
 Closes #
 
-## Why
+## Context
 
-<!-- The goal of the change and the decisions taken (choices made, alternatives rejected). -->
+<!-- The problem, in a few sentences, readable without opening the issue:
+- what was missing or wrong before this PR, and why it matters;
+- what is true once it is merged (the observable result: a command, an output, a behavior);
+- the spec sections it implements (`SPEC-V1.md`, "…"), if any. -->
 
-## Volume
+## Decisions
 
-<!-- Changed lines (additions + deletions, lockfiles excluded): ≤ 200 aimed, > 400 rejected. -->
+<!-- One bullet per decision taken during the task, including how an ambiguous point of the issue
+was interpreted:
+- **<choice>**: why. Rejected: <alternative>, because <reason>.
+Only real choices: not what the issue already imposes. -->
 
-## Review map
+## Approach
 
-<!-- Output of `scripts/review-map`: changed files and lines by criticality category
-(ARCHITECTURE.md, "Criticality map"). Review the critical and unclassified files first. -->
+<!-- How the problem is solved, so that the diff reads as the expected implementation of a known plan.
+Describe the flow from input to output as numbered steps, each naming the file and the
+type/function that does it (or the section, for a docs or config change), e.g.:
 
-## Control files and critical points
+1. `CheckCommand.Run` (`src/Diffview/CheckCommand.cs`) runs every analysis on the review.
+2. For each changed file, `FileFlags.Classify` (`src/Diffview/Analyses/FlaggedFiles/FileFlags.cs`)
+   returns a control file, a critical point or null: control wins, a rename is judged on both paths.
+3. …
 
-<!-- Paths of the control files (contract section 3) and sensitive files (dependencies, lockfiles,
-build scripts…) touched, or "None". -->
+Then list the edge cases handled and where (empty diff, rename, binary, error…).
+A small diagram (Mermaid or ASCII) is welcome when the flow branches. -->
 
-## Risks
+## Files changed
 
-<!-- Points of attention for the reviewer, or "None". -->
+<!-- Every changed file, in review order: critical and unclassified first, then production, test,
+fixture, docs-config (categories of `scripts/review-map`, ARCHITECTURE.md "Criticality map").
+Say what changed in it, not a paraphrase of the diff. Every file appears: lockfiles and trivial edits
+may share one row. -->
 
-## Contract steps
+| File | Category | What changed |
+| ---- | -------- | ------------ |
+|      |          |              |
+
+## Review map and volume
+
+<!-- Output of `scripts/review-map` run on the final commit; its "Volume" line gives the changed lines
+(lockfiles excluded: ≤ 200 aimed, > 400 rejected). Above 200, say why the branch was not split. -->
+
+## Risks and points of attention
+
+<!-- - Control files (contract section 3) and sensitive files (dependencies, lockfiles, build scripts…)
+  touched, with their path, or "None".
+- Where the reviewer should look hardest, and why (a tricky condition, a behavior change, a security
+  boundary), or "None". -->
+
+## Out of scope and follow-ups
+
+<!-- What the PR deliberately does not do, known limitations, and the issues opened for what was
+noticed on the way (#n), or "None". -->
+
+## Verification
 
 <!-- Result of the final run, all on the last commit of the branch. -->
 
@@ -37,6 +73,8 @@ build scripts…) touched, or "None". -->
 | security-scan   |        |
 | code-review     |        |
 
-<!-- Review verdict, findings left as is, and steps not available yet. -->
+<!-- Steps not available yet, the review verdict, and the findings left as is (with the reason).
+Replace `<sha>` below with the full sha of the last commit; keep the `$(git rev-parse …)` form,
+which does not expose a local path. -->
 
 Report: `$(git rev-parse --git-common-dir)/diffview/<sha>.json`
