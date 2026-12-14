@@ -37,7 +37,8 @@ A small diagram (Mermaid or ASCII) is welcome when the flow branches. -->
 <!-- Every changed file, with the rows, their order and the "Category" column copied from the
 `--files` table of `scripts/review-map --files` (review order: critical, unclassified, production, test,
 fixture, docs-config, lockfiles; ARCHITECTURE.md "Criticality map"). Add "What changed": what changed
-in the file, not a paraphrase of the diff. Lockfiles and trivial edits may share one row. -->
+in the file, not a paraphrase of the diff. Lockfiles and trivial edits may share one row, placed where
+their files are and with their category. -->
 
 | File | Category | What changed |
 | ---- | -------- | ------------ |
@@ -45,8 +46,8 @@ in the file, not a paraphrase of the diff. Lockfiles and trivial edits may share
 
 ## Review map and volume
 
-<!-- Output of `scripts/review-map` run on the final commit, without its `--files` table; its "Volume" line gives the changed lines
-(lockfiles excluded: ≤ 200 aimed, > 400 rejected). Above 200, say why the branch was not split. -->
+<!-- Output of `scripts/review-map` run on the final commit, without its `--files` table; its "Volume"
+line gives the changed lines (lockfiles excluded: ≤ 200 aimed, > 400 rejected). Above 200, say why the branch was not split. -->
 
 ## Risks and points of attention
 

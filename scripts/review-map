@@ -21,6 +21,11 @@ if [[ ${1-} == --files ]]; then
   list_files=true
   shift
 fi
+# Anything else after the base (e.g. a misplaced --files) would be silently ignored.
+if (($# > 1)); then
+  echo 'usage: scripts/review-map [--files] [base]' >&2
+  exit 2
+fi
 readonly list_files base=${1:-origin/main}
 
 # The criticality map: the only definition of its patterns, each row explained in ARCHITECTURE.md.
@@ -146,7 +151,8 @@ for ((i = 0; i < ${#records[@]}; i++)); do
   added[$category]=$((added[$category] + additions))
   deleted[$category]=$((deleted[$category] + deletions))
   file_keys+=("${review_rank[$category]}"$'\t'"${#file_rows[@]}"$'\t'"$path")
-  # A `|` would end the table cell, even inside a code span.
+  # A `|` would end the table cell, even inside a code span. A backtick or a newline in a path is not
+  # escaped and breaks its row, as in the list of unclassified files.
   file_rows+=("| ${shown//|/\\|} | $category | $counts |")
 done
 

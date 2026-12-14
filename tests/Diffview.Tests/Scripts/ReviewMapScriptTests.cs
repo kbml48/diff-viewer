@@ -131,6 +131,19 @@ public sealed class ReviewMapScriptTests : IDisposable
     }
 
     [Fact]
+    public void RejectsAnArgumentAfterTheBase()
+    {
+        _repo.WriteFile("README.md", "# Title\n");
+        _repo.Commit("chore: initial commit", "Something to compare with.");
+
+        var (exitCode, output, error) = RunReviewMap("main", "--files");
+
+        Assert.Equal(2, exitCode);
+        Assert.Empty(output);
+        Assert.Contains("usage: scripts/review-map [--files] [base]", error, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void FailsWhenTheBaseDoesNotExist()
     {
         _repo.WriteFile("README.md", "# Title\n");

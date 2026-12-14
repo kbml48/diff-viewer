@@ -36,7 +36,7 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
      - "Approach" names the file and the type/function (or the section, for docs) of each step;
      - "Files changed" comes from the `--files` table of `scripts/review-map --files` run on the
        final commit: same files, same order, same "Category"; add the "What changed" column
-       (lockfiles and trivial edits may share a row);
+       (lockfiles and trivial edits may share a row, placed where their files are, with their category);
      - "Review map and volume" contains the rest of that output (the table by category, the volume
        and the unclassified files);
      - "Verification" gives the result of each step, the steps not available yet, the review
