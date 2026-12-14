@@ -98,12 +98,12 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   worktree, as the herdr-core terminal `<task>` running the opencode session `ses_<task>`, where
   `<task>` is `<repo>-task-<n>` cleaned up into an `hc` name (rule in
   `.opencode/commands/orchestrate.md`), with an empty context and only the issue number. It
-  implements the issue, then follows `/finish` up to the PR. It never creates a branch or touches `main`, and resolves
-  conflicts by merging `origin/main`: a rebase would need a force push. Such a PR can only be
-  squash-merged. The human can open it from the Herdr app at any time, read it and write in it:
-  the orchestrator only types into an idle session, after the human's unfinished draft. A
-  permission request (control files) waits for the human's answer: the orchestrator comments on
-  the issue and waits. A rejected request stops the task as blocked.
+  implements the issue, then follows `/finish` up to the PR. It never creates a branch or touches
+  `main`, and resolves conflicts by merging `origin/main`: a rebase would need a force push. Such a
+  PR can only be squash-merged. The human can open it from the Herdr app at any time, read it and
+  write in it: the orchestrator only types into an idle session, after the human's unfinished
+  draft. A permission request (control files) waits for the human's answer: the orchestrator
+  comments on the issue and waits. A rejected request stops the task as blocked.
 - `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose
   dependencies are closed, asks for confirmation and creates its branch from `origin/main` in the
   current checkout, which may be a worktree. For working by hand, without the orchestrator.
