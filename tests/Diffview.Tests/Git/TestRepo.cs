@@ -10,9 +10,12 @@ internal sealed class TestRepo : IDisposable
     private readonly string _root;
     private readonly Dictionary<string, string> _isolatedEnvironment;
 
+    // The parent folder of every TestRepo, and of the other temporary folders of the tests.
+    public static readonly string TestsRoot = Path.Combine(Path.GetTempPath(), "diffview-tests");
+
     public TestRepo()
     {
-        _root = Path.Combine(Path.GetTempPath(), "diffview-tests", Guid.NewGuid().ToString("N"));
+        _root = Path.Combine(TestsRoot, Guid.NewGuid().ToString("N"));
         RepositoryPath = Path.Combine(_root, "repo");
         Directory.CreateDirectory(RepositoryPath);
         var globalConfig = Path.Combine(_root, "gitconfig");

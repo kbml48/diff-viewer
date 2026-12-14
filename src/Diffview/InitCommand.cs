@@ -20,10 +20,12 @@ internal static class InitCommand
             // The configuration lives at the root of the working tree, wherever init is run from.
             repositoryRoot = new GitRunner(workingDirectory).Run("rev-parse", "--show-toplevel").TrimEnd('\n');
         }
-        catch (GitCommandException)
+        catch (GitCommandException exception)
         {
             // Also raised for a bare repository or inside .git: there is no working tree to configure.
+            // Git's own message follows, for the other causes (unsafe ownership, corrupt repository…).
             error.WriteLine("error: diffview init must be run inside the working tree of a Git repository.");
+            error.WriteLine(exception.StandardError.TrimEnd());
             return ExitCodes.UsageError;
         }
 
@@ -35,11 +37,21 @@ internal static class InitCommand
             return ExitCodes.Success;
         }
 
-        using (var template = OpenConfigTemplate())
+        using var template = OpenConfigTemplate();
         // CreateNew: if the file appears after the check above, fail rather than overwrite it.
         using (var file = new FileStream(configPath, FileMode.CreateNew, FileAccess.Write))
         {
-            template.CopyTo(file);
+            try
+            {
+                template.CopyTo(file);
+            }
+            catch (IOException)
+            {
+                // A truncated file would be "left unchanged" by every later init: remove it.
+                file.Dispose();
+                File.Delete(configPath);
+                throw;
+            }
         }
         output.WriteLine($"Created {ConfigFileName}: replace every TODO with the command of the step, or `skip` with a reason.");
         return ExitCodes.Success;

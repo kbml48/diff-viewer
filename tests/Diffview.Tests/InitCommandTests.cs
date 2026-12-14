@@ -6,9 +6,6 @@ namespace Diffview.Tests;
 // End-to-end: runs the real diffview process, whose working directory decides the repository.
 public sealed class InitCommandTests : IDisposable
 {
-    // The parent folder of every TestRepo.
-    private static readonly string _testsRoot = Path.Combine(Path.GetTempPath(), "diffview-tests");
-
     private readonly TestRepo _repo = new();
 
     public void Dispose() => _repo.Dispose();
@@ -59,7 +56,7 @@ public sealed class InitCommandTests : IDisposable
     [Fact]
     public void FailsWithAnExplicitMessageOutsideAGitRepository()
     {
-        var directory = Path.Combine(_testsRoot, Guid.NewGuid().ToString("N"));
+        var directory = Path.Combine(TestRepo.TestsRoot, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
@@ -93,12 +90,17 @@ public sealed class InitCommandTests : IDisposable
             startInfo.ArgumentList.Add(arg);
         }
         // Git must not find a repository above the test directories (the temporary folder could be in one).
-        startInfo.Environment["GIT_CEILING_DIRECTORIES"] = _testsRoot;
+        startInfo.Environment["GIT_CEILING_DIRECTORIES"] = TestRepo.TestsRoot;
 
         using var process = Process.Start(startInfo)!;
         var error = process.StandardError.ReadToEndAsync();
         var output = process.StandardOutput.ReadToEnd();
-        process.WaitForExit();
+        // A hung diffview or git fails the test instead of blocking the whole run.
+        if (!process.WaitForExit(TimeSpan.FromMinutes(1)))
+        {
+            process.Kill(entireProcessTree: true);
+            Assert.Fail($"diffview {string.Join(' ', args)} did not exit within one minute.");
+        }
         return (process.ExitCode, output, error.Result);
     }
 }
