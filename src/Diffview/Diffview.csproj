@@ -26,6 +26,11 @@
     <PackageReference Include="System.CommandLine" />
   </ItemGroup>
 
+  <!-- Files installed by `diffview init`, embedded from templates/ so the repository file stays the only source. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../templates/diffview.yml" LogicalName="Diffview.Templates.diffview.yml" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Diffview.Tests" />
   </ItemGroup>
