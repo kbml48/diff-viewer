@@ -113,7 +113,7 @@ internal static class Program
             return ExitCodes.Success;
         });
 
-        var init = new Command("init", "Create the diffview configuration (.diffview.yml) at the root of the repository.");
+        var init = new Command("init", "Create the diffview configuration (.diffview.yml) and write the contract into AGENTS.md and CLAUDE.md.");
         init.SetAction(parseResult => InitCommand.Run(
             Directory.GetCurrentDirectory(),
             parseResult.InvocationConfiguration.Output,

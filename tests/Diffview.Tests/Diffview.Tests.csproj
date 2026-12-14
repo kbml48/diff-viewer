@@ -20,6 +20,7 @@
   <!-- The init tests compare the created files with the repository templates they are embedded from. -->
   <ItemGroup>
     <None Include="../../templates/diffview.yml" Link="templates/diffview.yml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../templates/agents-contract.md" Link="templates/agents-contract.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Diffview/Diffview.csproj" />
