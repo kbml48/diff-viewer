@@ -11,10 +11,12 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
 2. Contract steps. Run `scripts/check all`: it runs every step of `.diffview.yml` in the contract
    order and stops at the first failure. If `main:.diffview.yml` defines a step with another
    command, run the `.diffview.yml` commands one by one instead, and leave out the steps marked
-   `skip` or `TODO`. Keep their output out of your context: redirect it to a file outside the
-   working tree (`> "$(git rev-parse --git-common-dir)/diffview/check-$(git rev-parse --short HEAD).log" 2>&1`,
-   creating the directory if needed), then read only its exit code when it passes; when it fails,
-   read only the errors after the last `==> ` line, which names the failing step (grep the file).
+   `skip` or `TODO`. Keep their output out of your context: redirect it, overwriting it at each run,
+   to `> "$(git rev-parse --git-common-dir)/diffview/check-<number>.log" 2>&1` (one log per issue:
+   worktrees share that directory; create it if needed). When it passes, read only the exit code;
+   when it fails, read only the errors around the last `==> ` line, which names the step being run,
+   or the end of the log when it has none (grep or tail the file). Delete that log, and only that
+   one, at step 5 or when you stop.
 3. On failure, fix **all** the problems reported, commit (contract format, why in the body,
    `Risk:` trailers) and go back to step 2. If three consecutive runs fail on the same step with
    the same error, stop and explain the blocker: do not write a report.
@@ -25,8 +27,8 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
 5. Report. Check that `HEAD` is the commit every step and the review ran on, then write
    `$(git rev-parse --git-common-dir)/diffview/<sha>.json` (`<sha>` = `git rev-parse HEAD`;
    create the directory if needed) in the format of contract section 6, with `"agent": "opencode"`
-   and the review verdict summarised in the `code-review` step, then delete the `check-*.log` files.
-   Use `diffview report --template` and check with `diffview check` when the `diffview` command exists.
+   and the review verdict summarised in the `code-review` step. Use `diffview report --template`
+   and check with `diffview check` when the `diffview` command exists.
 6. Pull request. Push with `git push -u origin HEAD` (never force). Open it with
    `gh pr create --base main --title '<title>' --body-file <file>` (`gh pr create` does not apply the
    template by itself), `<file>` written outside the working tree, e.g.

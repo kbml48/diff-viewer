@@ -111,7 +111,8 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
 - `/finish`: runs `scripts/check all`, the `reviewer` sub-agent, loops until everything is OK, writes the
   execution report and opens the PR with `Closes #<issue number>`.
 - `reviewer`: read-only sub-agent for the `code-review` step (file reads, `git log`, `git diff`);
-  it only receives the base branch.
+  it only receives the base branch. It runs on `claude-agent/opus` at the default variant, never the
+  parent session's `high`: that provider and model must be configured in opencode.
 - `frontend-design` skill (`.opencode/skills/frontend-design/`): visual design guidance, load it before
   building or reshaping UI in `web/`. Its "client" and "brief" are the issue: confirm or record design
   choices there, not in the conversation. diffview is a local review tool, not a landing page: apply its
