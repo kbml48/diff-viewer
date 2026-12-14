@@ -17,7 +17,7 @@ The versions are only written in the files they come from: read them there.
 | Node, with npm | major version in [`web/.nvmrc`](web/.nvmrc), enforced by `engines` in [`web/package.json`](web/package.json) | [Node.js download](https://nodejs.org/en/download) |
 | gitleaks | ≥ 8.19 (older versions lack the `gitleaks git` subcommand) | [gitleaks installation](https://github.com/gitleaks/gitleaks#installing) |
 | bash | ≥ 4.4 (the `pre-commit` hook uses `mapfile -d`) | [GNU Bash](https://www.gnu.org/software/bash/) |
-| Git | ≥ 2.9 (the hooks are installed with `core.hooksPath`) | [Git download](https://git-scm.com/downloads) |
+| Git | ≥ 2.31 (diffview reads the Git directory with `rev-parse --path-format`; the hooks need ≥ 2.9 for `core.hooksPath`) | [Git download](https://git-scm.com/downloads) |
 
 The `security-scan` step also needs network access: it queries the NuGet and npm vulnerability
 databases.
@@ -32,7 +32,7 @@ node --version          # major version must match web/.nvmrc
 npm --version           # some systems package npm separately from Node
 gitleaks version        # >= 8.19
 bash --version          # >= 4.4
-git --version           # >= 2.9
+git --version           # >= 2.31
 ```
 
 The tool that runs is the first one found on the `PATH`, which is not always the one you just

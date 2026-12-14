@@ -169,7 +169,7 @@ public sealed class ReviewRangeTests : IDisposable
 
         var exception = Assert.Throws<ReviewRangeException>(() => ReviewRange.Resolve(_repo.Git, null, null));
 
-        Assert.Contains("no common commit", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("'unrelated' and the base 'main' have no common commit", exception.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -189,7 +189,8 @@ public sealed class ReviewRangeTests : IDisposable
 
         var exception = Assert.Throws<ReviewRangeException>(() => ReviewRange.Resolve(git, null, null));
 
-        Assert.Contains("Not a Git repository", exception.Message, StringComparison.Ordinal);
+        Assert.Contains("not a git repository", exception.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.IsType<GitCommandException>(exception.InnerException);
     }
 
     [Fact]

@@ -20,7 +20,8 @@ internal sealed record ReviewRange(
     private static readonly string[] _defaultBases =
         ["refs/remotes/origin/HEAD", "refs/heads/main", "refs/heads/master"];
 
-    // branch: the branch to review (null: the current branch, or the detached HEAD).
+    // branch: the branch to review (null: the current branch, or the detached HEAD). Any revision
+    // Git resolves to a commit is accepted (a tag, a sha) and shown as given.
     // baseRef: the --base option (null: the first existing default base).
     // Throws ReviewRangeException for anything that prevents computing the range.
     public static ReviewRange Resolve(GitRunner git, string? branch, string? baseRef)
@@ -41,10 +42,27 @@ internal sealed record ReviewRange(
         }
     }
 
-    // GetFullPath turns the forward slashes Git prints on Windows into native separators.
-    private static string ResolveGitCommonDir(GitRunner git) =>
-        Path.GetFullPath(TryRun(git, "rev-parse", "--path-format=absolute", "--git-common-dir")
-            ?? throw new ReviewRangeException($"Not a Git repository: {git.WorkingDirectory}"));
+    private static string ResolveGitCommonDir(GitRunner git)
+    {
+        string output;
+        try
+        {
+            output = git.Run("rev-parse", "--path-format=absolute", "--git-common-dir").Trim();
+        }
+        catch (GitCommandException exception)
+        {
+            // Git's own message tells the cause: not a repository, dubious ownership, corruption…
+            throw new ReviewRangeException(
+                $"Cannot use {git.WorkingDirectory} as a Git repository: {exception.StandardError.Trim()}", exception);
+        }
+        // Git < 2.31 echoes the unknown --path-format option instead of rejecting it.
+        if (output.Contains('\n', StringComparison.Ordinal) || !Path.IsPathFullyQualified(output))
+        {
+            throw new ReviewRangeException("diffview requires Git 2.31 or later: update Git.");
+        }
+        // GetFullPath turns the forward slashes Git prints on Windows into native separators.
+        return Path.GetFullPath(output);
+    }
 
     private static (string Name, string Sha) ResolveBranch(GitRunner git, string? branch)
     {
@@ -92,7 +110,9 @@ internal sealed record ReviewRange(
     private static string? ResolveCommit(GitRunner git, string reference) =>
         TryRun(git, "rev-parse", "--verify", "--quiet", "--end-of-options", reference + "^{commit}");
 
-    // The trimmed output, or null when Git reports a failure (a missing ref, no merge-base…).
+    // The trimmed output, or null when Git answers "not found" with exit code 1 (rev-parse --verify
+    // --quiet on a missing ref, symbolic-ref --quiet on a non-symbolic ref, merge-base without a
+    // common commit). Any other failure is unexpected and reported with Git's message.
     private static string? TryRun(GitRunner git, string subcommand, params string[] arguments)
     {
         try
@@ -100,9 +120,13 @@ internal sealed record ReviewRange(
             var output = git.Run(subcommand, arguments).Trim();
             return output.Length == 0 ? null : output;
         }
-        catch (GitCommandException)
+        catch (GitCommandException exception) when (exception.ExitCode == 1)
         {
             return null;
+        }
+        catch (GitCommandException exception)
+        {
+            throw new ReviewRangeException(exception.Message, exception);
         }
     }
 }
