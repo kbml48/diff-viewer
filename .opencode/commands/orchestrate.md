@@ -8,9 +8,9 @@ commands. Stop and say so if the current directory is not the main clone (`git r
 --path-format=absolute --git-dir` must equal `git rev-parse --path-format=absolute --git-common-dir`).
 
 Read these rules from `main` (`git show origin/main:.opencode/commands/orchestrate.md`, whatever
-the branch checked out in the main clone) when you start, and again whenever the state call prints
-`rules: read them again from main` (they changed on `main`, or your context was compacted); follow
-them, not your memory. Your context is compacted every 10 state calls (cycle step 6), not after
+the branch checked out in the main clone) when you start, whenever you do not have them in your
+context (opencode may compact it by itself), and whenever the state call prints `rules: read them
+again from main` (they changed on `main`, or your context was compacted); follow them, not your memory. Your context is compacted every 10 state calls (cycle step 6), not after
 every cycle: everything you need is in Git, GitHub and the processes, and the state call prints it.
 
 Names (quote paths in commands): `<root>` = `git rev-parse --show-toplevel`; worktrees live outside

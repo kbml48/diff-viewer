@@ -20,10 +20,12 @@ const COMPACT_EVERY = 10;
 const SLOTS = 3;
 const RULES = '.opencode/commands/orchestrate.md';
 
+// Also for unexpected failures (output that is not JSON, file errors), never a stack trace.
 function fail(cause) {
   console.log(`error: ${cause}`);
   process.exit(1);
 }
+process.on('uncaughtException', (error) => fail(error.message));
 
 function run(command, args, allowFailure = false) {
   const result = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
@@ -109,6 +111,7 @@ for (const entry of [...issues.values()].sort((a, b) => a.n - b.n)) {
   if (entry.openPr || running || listened) slots++;
   const out = [`issue #${entry.n} ${entry.own ? 'own' : 'not-own'} branch=${entry.branch ?? '-'} dir=${entry.dir ?? '-'}`,
     `  task=${task} session=${session} running=${running ? 'yes' : 'no'} listened=${listened ? 'yes' : 'no'}`];
+  if (entry.own && !entry.branch) out.push(`  pr=none (detached worktree) watched=${watched ? 'yes' : 'no'}`);
   if (entry.own && entry.branch) {
     const prs = JSON.parse(text('gh', ['pr', 'list', '--head', entry.branch, '--state', 'all',
       '--json', 'url,state,createdAt,isCrossRepository'])).filter((pr) => !pr.isCrossRepository);
@@ -129,11 +132,11 @@ for (const entry of [...issues.values()].sort((a, b) => a.n - b.n)) {
   report.push(...out);
 }
 
+// Written before printing, so that a failing write prints only `error:`; null after a compaction.
+fs.mkdirSync(path.dirname(counterFile), { recursive: true });
+fs.writeFileSync(counterFile, JSON.stringify({ calls: counter.calls + 1, rules: compact ? null : rules }));
 console.log(`compact: ${compact ? 'yes' : 'no'}`);
 console.log(`rules: ${counter.rules === rules ? 'unchanged' : 'read them again from main'}`);
 console.log(`start-blocked: ${startBlocked ? 'yes' : 'no'}`);
 console.log(`slots: ${slots} of ${SLOTS}`);
 console.log(report.join('\n'));
-// After a compaction, the next call asks to read the rules again.
-fs.mkdirSync(path.dirname(counterFile), { recursive: true });
-fs.writeFileSync(counterFile, JSON.stringify({ calls: counter.calls + 1, rules: compact ? null : rules }));

@@ -30,17 +30,20 @@ public sealed class OrchestratorStateScriptTests : IDisposable
         case "$*" in
           "server status") echo '{}' ;;
           "get "*-task-7) echo '{"state":"live","status":{"state":"idle"}}' ;;
+          "get "*-task-8) echo '{"error":{"kind":"blocked"}}' >&2; exit 3 ;;
           "get "*) echo '{"error":{"kind":"not_found"}}' >&2; exit 3 ;;
           *) echo "unexpected: hc $*" >&2; exit 1 ;;
         esac
         """;
 
     private readonly TestRepo _repo = new();
-    private readonly string _fakeBin = Path.Combine(TestRepo.TestsRoot, Guid.NewGuid().ToString("N"));
+    private readonly string _fakeBin;
 
     public OrchestratorStateScriptTests()
     {
-        // The orchestrator runs where herdr-core runs, not on Windows; each test skips itself there.
+        // Next to the repository, in the folder that TestRepo deletes.
+        _fakeBin = Path.Combine(Path.GetDirectoryName(_repo.RepositoryPath)!, "bin");
+        // The orchestrator runs where herdr-core runs, not on Windows; each test skips itself first.
         if (OperatingSystem.IsWindows())
         {
             return;
@@ -57,18 +60,12 @@ public sealed class OrchestratorStateScriptTests : IDisposable
         File.SetUnixFileMode(Path.Combine(_fakeBin, "hc"), UnixFileMode.UserRead | UnixFileMode.UserExecute);
     }
 
-    public void Dispose()
-    {
-        _repo.Dispose();
-        if (Directory.Exists(_fakeBin))
-        {
-            Directory.Delete(_fakeBin, recursive: true);
-        }
-    }
+    public void Dispose() => _repo.Dispose();
 
     [Fact]
     public void PrintsTheIssuesInProgressAndTheOwnTasks()
     {
+        SkipOnWindows();
         var root = _repo.Git.Run("rev-parse", "--show-toplevel").Trim();
         // An own task (worktree in <root>/../repo.worktrees) and an issue in progress in another checkout.
         var ownDir = Path.Combine(Path.GetDirectoryName(root)!, "repo.worktrees", "7-thing");
@@ -94,7 +91,7 @@ public sealed class OrchestratorStateScriptTests : IDisposable
               blocked=yes relaunches=checks en échec
               last-comment=Orchestrateur : tâche bloquée (démarrage impossible).
             issue #8 not-own branch=fix/8-other dir=-
-              task=repo-{hash}-task-8 session=none running=no listened=no
+              task=repo-{hash}-task-8 session=live/blocked running=yes listened=no
 
             """.ReplaceLineEndings("\n"),
             output);
@@ -103,6 +100,7 @@ public sealed class OrchestratorStateScriptTests : IDisposable
     [Fact]
     public void AsksForACompactionEveryTenCallsThenToReadTheRulesAgain()
     {
+        SkipOnWindows();
         var root = _repo.Git.Run("rev-parse", "--show-toplevel").Trim();
 
         var heads = Enumerable.Range(0, 11)
@@ -118,6 +116,7 @@ public sealed class OrchestratorStateScriptTests : IDisposable
     [Fact]
     public void FailsOutsideTheMainClone()
     {
+        SkipOnWindows();
         var worktree = _repo.AddWorktree("feat/7-thing");
 
         var (exitCode, output) = RunState(worktree);
@@ -127,9 +126,11 @@ public sealed class OrchestratorStateScriptTests : IDisposable
     }
 
     // The test project copies scripts/orchestrator-state next to its binaries (Diffview.Tests.csproj).
+    private static void SkipOnWindows() =>
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "The orchestrator does not run on Windows (herdr-core).");
+
     private (int ExitCode, string Output) RunState(string directory)
     {
-        Assert.SkipWhen(OperatingSystem.IsWindows(), "The orchestrator does not run on Windows (herdr-core).");
         var startInfo = new ProcessStartInfo("node")
         {
             WorkingDirectory = directory,
