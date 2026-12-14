@@ -27,8 +27,9 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
 6. Pull request. Push with `git push -u origin HEAD` (never force). Open it with
    `gh pr create --base main`:
    - title: follows the commit convention (checked by the CI), summarising the whole branch;
-   - body: summary of the change, decisions taken, steps that are not available yet,
-     review verdict and remaining findings, and `Closes #<number>`.
+   - body: summary of the change, decisions taken, the output of `scripts/review-map` (run on the
+     final commit) under "Review map", steps that are not available yet, review verdict and remaining
+     findings, and `Closes #<number>`.
 
    If a pull request already exists for the branch (`gh pr view`), push and update its body
    with `gh pr edit` instead.
