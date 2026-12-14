@@ -10,6 +10,10 @@ public class CheckCommandTests
     private static readonly Review _review = new(
         new ReviewRange("feature", "b", "main", "a", "a", "/common"), [], [], new NoFiles());
 
+    // A .diffview.yml without problem, so that the base passes the config analysis.
+    private const string ValidConfig =
+        "version: 1\nsteps:\n  format: f\n  build: b\n  static-analysis: s\n  test: t\n  security-scan: c\n";
+
     private sealed class NoFiles : IRepositoryReader
     {
         public string? ReadFileAt(string sha, string path) => null;
@@ -75,6 +79,7 @@ public class CheckCommandTests
     {
         using var repo = new TestRepo();
         repo.WriteFile("a.txt", "a\n");
+        repo.WriteFile(".diffview.yml", ValidConfig);
         repo.Commit("Add a file", "Commit of main.");
         repo.CreateBranch("feature");
         repo.WriteFile("b.txt", "b\n");
@@ -145,6 +150,7 @@ public class CheckCommandTests
     {
         using var repo = new TestRepo();
         repo.WriteFile("a.txt", "a\n");
+        repo.WriteFile(".diffview.yml", ValidConfig);
         repo.Commit("Add a file", "Commit of main.");
         repo.CreateBranch("feature");
         repo.WriteFile("b.txt", "b\n");
