@@ -1,8 +1,8 @@
 # Architecture — diffview V1
 
 How the V1 of `SPEC-V1.md` is built: components, shared model, boundaries and invariants.
-`T<n>` and `Q<n>` are the V1 milestone tasks that implement each part (prefix of their GitHub issue title). An implementation that has to
-depart from this document updates it in the same PR and justifies the change in the commit message.
+`T<n>` and `Q<n>` are the V1 milestone tasks that implement each part (prefix of their GitHub issue
+title). An implementation that has to depart from this document updates it in the same PR and justifies the change in the commit message.
 
 ## Components and data flow
 
@@ -18,11 +18,11 @@ CLI (Program, System.CommandLine)          parses arguments, maps everything to 
  │   └─ analysis registry (Analyses.cs)    IAnalysis[] ── Run(review) ──► AnalysisResult[] (T6…T14)
  │       └─ Verdict.From(results)          Fail if at least one Failure finding, else Pass (T6)
  │
- └─ outputs (Diffview.Output)              one rendering for every consumer
-     ├─ `check`          text; the CLI maps the verdict to exit code 0 / 1 (T6)
-     ├─ `summary`        text, or `--json` (SummaryDto), exit code 0 (T16)
-     ├─ `report`         `--schema` (T13), `--template` from Config (T15)
-     └─ server (Diffview.Server)  /api/summary (= SummaryDto), /api/diff, /api/commits (T20–T22)
+ └─ consumers of the results (siblings, each in its own namespace)
+     ├─ `check`, `summary` (CLI + Diffview.Output)  text, or `--json` (SummaryDto); the CLI maps the
+     │                                              verdict to exit code 0 / 1 (T6, T16)
+     ├─ `report` (CLI + Diffview.Report)  `--schema` (T13), `--template` from DiffviewConfig (T15)
+     └─ server (Diffview.Server)  /api/summary (= SummaryDto from Output), /api/diff, /api/commits (T20–T22)
          └─ web/ (React SPA, embedded in the binary)  renders the JSON, computes nothing (T23–T29)
 ```
 
@@ -45,7 +45,7 @@ All model types are immutable records with `IReadOnlyList` collections; analyses
 | `Finding` | `Diffview.Model` (T6) | `Severity`, `Message` (one line, for humans), `Path` (optional, Git path). |
 | `Severity` | `Diffview.Model` (T6) | Display order of findings: `StrongWarning` (control files), `Failure` (fails `check`), `Warning` (critical points, volume 🟠), `Info`. Critical points also head the file list of the web view (T24). |
 | `Verdict` | `Diffview.Model` (T6) | `Pass` or `Fail` (`pass` / `fail` in JSON); `Fail` if and only if a `Failure` exists. |
-| `DiffviewConfig` | `Diffview.Config` (T12) | `.diffview.yml` read at `BaseSha`: `Version` (1), `Steps` (`Name`, `Command` or `SkipReason`), `RequiredSteps` (steps not skipped, plus `code-review`; all six if invalid). Reading returns the config or a list of errors, never throws. |
+| `DiffviewConfig` | `Diffview.Configuration` (T12) | `.diffview.yml` read at `BaseSha`: `Version` (1), `Steps` (`Name`, `Command` or `SkipReason`), `RequiredSteps` (steps not skipped, plus `code-review`; all six if invalid). Reading returns the config or a list of errors, never throws. |
 | `ExecutionReport` | `Diffview.Report` (T14, T15) | The agent's report, validated by `report.schema.json` (T13): `Diffview` (1), `Sha`, `Base`, `Agent`, `Steps` (`Name`, `Status`, optional `Command`, `DurationMs`, `Log`, `Summary`). Read from `<GitCommonDir>/diffview/<BranchSha>.json`. |
 
 ## Locations
@@ -59,12 +59,13 @@ One .NET project, `src/Diffview` (CLI and server, one single-file binary), and o
 | `src/Diffview/Git/` | `GitRunner`, `ReviewRange`, readers of files and commits, `Lockfiles`, `IRepositoryReader` and its Git implementation, unified diff parser (T21) |
 | `src/Diffview/Model/` | `Review`, `IAnalysis`, `AnalysisResult`, `Finding`, `Severity`, `Verdict` |
 | `src/Diffview/Analyses/` | `Analyses.cs` (the registry) and one folder per analysis: `Volume` (T7), `Split` (T8), `FlaggedFiles` (T9), `Readability` (T10), `FlaggedFilesCited` (T11), `Config` (T12), `Contract` (T14) |
-| `src/Diffview/Config/` | `DiffviewConfig` and its YAML reader (T12), shared by the `Config` and `Contract` analyses and `report --template` |
+| `src/Diffview/Configuration/` | `DiffviewConfig` and its YAML reader (T12), shared by the `Config` and `Contract` analyses and `report --template`. Not named `Config`, so that it never collides with the `Diffview.Analyses.Config` analysis namespace |
 | `src/Diffview/Report/` | `report.schema.json`, `ReportSchema` (T13), `ExecutionReport` and the template (T15) |
 | `src/Diffview/Output/` | Text rendering of results (`check`, `summary`), JSON DTOs and serializer options |
 | `src/Diffview/Server/` | ASP.NET Core minimal API, Host check, embedded frontend, browser opening (T20–T23) |
 | `tests/Diffview.Tests/<same path>/` | Tests of a source folder mirror its path: `Analyses/Volume/` tests `src/Diffview/Analyses/Volume/` (`ReportSchemaTests.cs`, at the root, predates this rule) |
 | `tests/Diffview.Tests/Architecture/` | Tests of the invariants below (Q1) |
+| `tests/Diffview.Tests/Fixtures/` | Test helpers shared by several folders (exempt from the mirror rule); `Git/TestRepo.cs` predates it |
 | `web/` | Vite + React + TypeScript; `web/src/api/` holds the API types and client, views live in `web/src/` |
 
 An analysis is `src/Diffview/Analyses/<Name>/<Name>Analysis.cs` (plus its helpers in the same folder),
@@ -102,8 +103,11 @@ environment error.
   and `/api/summary` serialize the same `SummaryDto` (T16, T20). `Details` is serialized by its runtime type.
 - TypeScript types are written by hand in one module, `web/src/api/types.ts` (T24), mirroring the DTOs.
   They stay aligned through a checked-in sample, `web/src/api/samples/summary.json`: a .NET test asserts
-  that the JSON produced for a `TestRepo` has the same property names as the sample, and the web type check
-  imports the sample as a `Summary` value. A renamed field fails one side. The comparison stops at each
+  that the JSON produced for a `TestRepo` has the same property names as the sample. On the web side, a
+  JSON import types every string as `string`, so the sample is checked in two parts: the type check assigns
+  it to `Widened<Summary>` (each string-literal union widened to `string`: names and shapes are checked),
+  and a Vitest test asserts that each enum-valued field holds a value of its union, declared once in
+  `types.ts` as an `as const` array. A renamed field or value fails one side. The comparison stops at each
   `details` object, typed `unknown` in `types.ts` and narrowed by the view that reads it (T28): an analysis
   PR never edits the sample, so invariant 3 holds.
 - The web view only displays: verdict, severities and order come from the API. Repository content (paths,
@@ -113,8 +117,8 @@ environment error.
 
 1. **`GitRunner` is the only access to Git.** No other class starts `git` or reads `.git` internals. The one
    direct file read is the Git implementation of `IRepositoryReader`, for files under
-   `GitCommonDir/diffview/`. Only `Diffview.Git` starts processes, with one named exception: opening the
-   browser in `Diffview.Server` (T20).
+   `GitCommonDir/diffview/`. In `src/Diffview`, only `Diffview.Git` starts processes, with one named exception:
+   opening the browser in `Diffview.Server` (T20). Tests may start processes (`diffview` end-to-end).
 2. **diffview is read-only** on the reviewed repository, except `init`, which only writes `.diffview.yml`,
    `AGENTS.md` and `CLAUDE.md`. It never runs the repository's code (`GitRunner` options), except Git
    clean/smudge filters, not covered yet (#103).
@@ -122,14 +126,16 @@ environment error.
    line in `Analyses.cs`.
 4. **Analyses are independent**: each one reads only the `Review`, never another analysis or its result.
    Named exceptions: `Split` reuses the volume computation of `Volume` (T8), `FlaggedFilesCited` reuses the
-   classification of `FlaggedFiles` (T11). Code shared more widely moves to `Model`, `Git` or `Config`.
+   classification of `FlaggedFiles` (T11). Code shared more widely moves to `Model`, `Git` or
+   `Configuration`.
 5. **Dependencies follow the flow** (allowed references, checked on types, not on `using`):
    - `Git`: nothing of diffview;
-   - `Model` and `Config`: `Git`;
-   - `Report`: `Git`, `Config` (the template lists the required steps);
-   - `Analyses`: `Model`, `Git`, `Config`, `Report`;
-   - `Output`: `Model`, `Git`, `Config`, `Report`, never `Analyses` (`Details` is serialized as an object);
-   - `Server`: `Output`, `Analyses` (the registry), `Model`, `Git`, `Config`, `Report`;
+   - `Model` and `Configuration`: `Git`;
+   - `Report`: `Git`, `Configuration` (the template lists the required steps);
+   - `Analyses`: `Model`, `Git`, `Configuration`, `Report`;
+   - `Output`: `Model`, `Git`, `Configuration`, `Report`, never `Analyses` (`Details` is serialized as an
+     object);
+   - `Server`: `Output`, `Analyses` (the registry), `Model`, `Git`, `Configuration`, `Report`;
    - CLI (root namespace `Diffview`, including `ExitCodes`): everything. Nothing depends on the CLI or
      `Server`; only the CLI maps a `Verdict` to an exit code.
 6. **One definition per standard list**: lockfiles (`Git`, T4), control files and critical points
@@ -152,13 +158,14 @@ any depth). Rows are read in order and the **first matching row wins**; a path m
 | `web/src/test-setup.ts`, `web/src/api/samples/` | fixture | test setup and shared JSON samples |
 | `web/src/**/*.test.ts`, `web/src/**/*.test.tsx` | test | Vitest tests |
 | `templates/` | critical | embedded in the binary: what `init` writes, hence the rules `check` enforces |
-| `*.csproj`, `packages.lock.json`, `Directory.*.props`, `nuget.config`, `global.json`, `diffview.slnx`, `web/*.json`, `web/*.config.*`, `web/*.js`, `web/.npmrc`, `web/.nvmrc`, `web/.prettierignore` | docs-config | build and dependency settings (also flagged by diffview as dependencies); `Diffview.csproj` also decides what is embedded: review embedding changes as critical |
+| `src/Diffview/Diffview.csproj` | critical | decides what the binary embeds (templates, schema, frontend) and how it is published |
+| `*.csproj`, `packages.lock.json`, `Directory.*.props`, `nuget.config`, `global.json`, `diffview.slnx`, `web/*.json`, `web/*.config.*`, `web/*.js`, `web/.npmrc`, `web/.nvmrc`, `web/.prettierignore` | docs-config | build and dependency settings (also flagged by diffview as dependencies) |
 | `tests/Diffview.Tests/` | test | unit, integration and end-to-end tests |
 | `src/Diffview/*.cs` (`Diffview`) | critical | parses arguments and maps every outcome to an exit code |
 | `src/Diffview/Git/` | critical | the only access to Git; read-only and no-code-execution guarantees |
 | `src/Diffview/Model/` | critical | computes the verdict |
 | `src/Diffview/Analyses/` | critical | every finding, and so the verdict, comes from here |
-| `src/Diffview/Config/` | critical | decides which contract steps are required |
+| `src/Diffview/Configuration/` | critical | decides which contract steps are required |
 | `src/Diffview/Report/` | critical | schema and reading of the execution report |
 | `src/Diffview/Server/` | critical | network exposure: binding, Host check, path validation |
 | `src/Diffview/Output/` | production | renders results computed elsewhere; the JSON contract of the web view |
@@ -173,7 +180,7 @@ any depth). Rows are read in order and the **first matching row wins**; a path m
   `Model` depends on `Git`, never the reverse, so no namespace cycle.
 - **`IRepositoryReader` instead of passing `GitRunner` to analyses**: analyses stay unit-testable without
   Git and cannot run arbitrary Git commands.
-- **`DiffviewConfig` in `Config/`, not in `Analyses/Config/`**: `report --template` and the `Contract`
+- **`DiffviewConfig` in `Configuration/`, not in `Analyses/Config/`**: `report --template` and the `Contract`
   analysis need it, and `Report` must not depend on `Analyses`.
 - **Config and report problems are findings, not exceptions**, for `check` and `summary`: they must report
   every problem at once. `report --template` cannot build a skeleton without a valid config: exit code `2`.
