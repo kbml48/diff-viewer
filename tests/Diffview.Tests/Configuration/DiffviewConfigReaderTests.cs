@@ -39,6 +39,8 @@ public class DiffviewConfigReaderTests
     [Theory]
     [InlineData("version: [1\n", "invalid YAML")]
     [InlineData("version: 1\nversion: 1\nsteps:\n" + ValidSteps, "invalid YAML")]
+    [InlineData("version: 1\n!!str version: 2\nsteps:\n" + ValidSteps, "duplicate key 'version'")]
+    [InlineData("version: 1\nsteps:\n" + ValidSteps + "  !!str build: TODO\n", "duplicate key 'build'")]
     [InlineData("", "must be one YAML mapping")]
     [InlineData("- version\n", "must be one YAML mapping")]
     [InlineData("version: 1\n---\nversion: 1\n", "must be one YAML mapping")]

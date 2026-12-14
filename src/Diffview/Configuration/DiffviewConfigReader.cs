@@ -37,7 +37,7 @@ internal static class DiffviewConfigReader
             return Invalid("must be one YAML mapping with 'version' and 'steps'");
         }
 
-        var errors = new List<string>();
+        var errors = Duplicates(root).ToList();
         foreach (var key in Keys(root).Except(["version", "steps"]))
         {
             errors.Add($"unknown key '{key}'");
@@ -60,6 +60,7 @@ internal static class DiffviewConfigReader
 
     private static void ReadSteps(YamlMappingNode stepsNode, List<StepConfig> steps, List<string> errors)
     {
+        errors.AddRange(Duplicates(stepsNode));
         foreach (var name in Keys(stepsNode).Except(DiffviewConfig.ConfigurableSteps))
         {
             errors.Add(name == DiffviewConfig.CodeReview
@@ -97,6 +98,11 @@ internal static class DiffviewConfigReader
     // A key that is not a scalar (`? [a, b]`) is shown as YAML, so it is reported as unknown. Keys are compared as
     // text, whatever their quoting or tag, so that a key is either read or reported as unknown.
     private static IEnumerable<string> Keys(YamlMappingNode node) => node.Children.Keys.Select(key => key.ToString());
+
+    // YamlDotNet only rejects keys equal in tag and text: `build: make` then `!!str build: TODO` would load, and
+    // Value would silently read the first one.
+    private static IEnumerable<string> Duplicates(YamlMappingNode node) =>
+        Keys(node).GroupBy(key => key).Where(group => group.Count() > 1).Select(group => $"duplicate key '{group.Key}'");
 
     private static YamlNode? Value(YamlMappingNode node, string key) =>
         node.Children.FirstOrDefault(pair => pair.Key.ToString() == key).Value;

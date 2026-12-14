@@ -33,7 +33,7 @@ public class ConfigAnalysisTests
     [Fact]
     public void EachProblemIsOneFailureAboutTheFile()
     {
-        var result = Run(ValidConfig.Replace("b\n", "TODO\n", StringComparison.Ordinal).Replace("t\n", "TODO\n", StringComparison.Ordinal));
+        var result = Run(ValidConfig.Replace("build: b", "build: TODO", StringComparison.Ordinal).Replace("test: t", "test: TODO", StringComparison.Ordinal));
 
         Assert.Equal(
             [new Finding(Severity.Failure, "step 'build' is not configured", ".diffview.yml"),
