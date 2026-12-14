@@ -10,5 +10,6 @@ internal static class Registry
     [
         new Readability.ReadabilityAnalysis(),
         new Volume.VolumeAnalysis(),
+        new Split.SplitAnalysis(),
     ];
 }
