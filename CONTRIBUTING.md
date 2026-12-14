@@ -86,6 +86,28 @@ Limits and exceptions:
   staged changes: run `scripts/check security-scan` before pushing, as a pushed secret is leaked.
 - Uninstall them with `git config --unset core.hooksPath`.
 
+## Mutation testing
+
+Coverage says which code the tests execute; mutation testing says whether they would notice an
+error in it. `scripts/mutation [base]` (default `origin/main`) runs [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/)
+(local tool pinned in [`.config/dotnet-tools.json`](.config/dotnet-tools.json)) on the C# files of
+`src/` changed since the merge base with `base`, committed or not (untracked files are left out).
+It takes minutes and is not a contract step: there is no threshold, and it only fails when Stryker
+cannot run. The `mutation` workflow runs it on every pull request (Linux, not a required check),
+writes the same output in the job summary and uploads the HTML report as the `mutation-report` artifact.
+
+The output gives the score and one line per mutant the tests did not detect:
+
+```
+| src/Diffview/Program.cs:59 | Survived | Equality mutation | > 1 |
+```
+
+Stryker changed line 59 of `Program.cs` (here, a comparison became `> 1`) and every test still
+passed: no test depends on that behaviour. `NoCoverage` means no test executes that line at all.
+Either add a test that fails with the mutation, or accept the mutant when the change is
+not observable (a log message, an equivalent expression). The HTML report
+(`artifacts/mutation/reports/mutation-report.html`) shows each mutant in its source.
+
 ## Releasing
 
 Tag a commit of `main` and push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
