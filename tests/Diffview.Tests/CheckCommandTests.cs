@@ -88,6 +88,25 @@ public class CheckCommandTests
     }
 
     [Fact]
+    public void RealProcessFlagsAControlFileWithoutFailing()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("Add a file", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile(".diffview.yml", "version: 1\n");
+        repo.Commit("chore: add the configuration", "Commit of the branch.");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Contains(
+            "STRONG WARNING [flagged-files] .diffview.yml: Control file (diffview configuration).\n",
+            output.ReplaceLineEndings("\n"),
+            StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AnAnalysisReturningAnotherIdIsABug()
     {
         Assert.Throws<InvalidOperationException>(() => Run(new RenamingAnalysis(new FakeAnalysis("declared"), "returned")));

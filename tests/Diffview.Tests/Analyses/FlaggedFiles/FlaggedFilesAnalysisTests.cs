@@ -6,8 +6,9 @@ namespace Diffview.Tests.Analyses.FlaggedFiles;
 
 public sealed class FlaggedFilesAnalysisTests
 {
-    private static ChangedFile File(string path, string? oldPath = null, bool isBinary = false, long? size = 10) =>
-        new(path, oldPath, oldPath is null ? ChangeStatus.Modified : ChangeStatus.Renamed, 1, 1, isBinary, size);
+    private static ChangedFile File(
+        string path, string? oldPath = null, bool isBinary = false, long? size = 10, ChangeStatus? status = null) =>
+        new(path, oldPath, status ?? (oldPath is null ? ChangeStatus.Modified : ChangeStatus.Renamed), 1, 1, isBinary, size);
 
     private static (FlagKind, string)? Classify(ChangedFile file) =>
         FileFlags.Classify(file) is { } flag ? (flag.Kind, flag.Category) : null;
@@ -21,6 +22,8 @@ public sealed class FlaggedFilesAnalysisTests
     [InlineData(".github/workflows/ci.yml", "CI/CD")]
     [InlineData(".gitlab-ci.yml", "CI/CD")]
     [InlineData(".circleci/config.yml", "CI/CD")]
+    [InlineData(".github/actions/setup/action.yml", "CI/CD")]
+    [InlineData(".gitlab/ci/test.yml", "CI/CD")]
     [InlineData("Jenkinsfile", "CI/CD")]
     [InlineData(".husky/pre-commit", "Git hooks")]
     [InlineData(".githooks/commit-msg", "Git hooks")]
@@ -39,6 +42,7 @@ public sealed class FlaggedFilesAnalysisTests
     [InlineData("src/Diffview/Diffview.csproj", "dependencies")]
     [InlineData("requirements-dev.txt", "dependencies")]
     [InlineData("go.mod", "dependencies")]
+    [InlineData(".gitmodules", "dependencies")]
     [InlineData("Dockerfile", "containers and infrastructure")]
     [InlineData("api/Dockerfile.dev", "containers and infrastructure")]
     [InlineData("docker-compose.override.yml", "containers and infrastructure")]
@@ -92,7 +96,13 @@ public sealed class FlaggedFilesAnalysisTests
         Assert.Equal((FlagKind.CriticalPoint, "binary"), Classify(File("assets/logo.png", isBinary: true)));
         Assert.Equal((FlagKind.CriticalPoint, "large file"), Classify(File("data.csv", size: FileFlags.LargeFileThreshold + 1)));
         Assert.Null(Classify(File("data.csv", size: FileFlags.LargeFileThreshold)));
-        Assert.Null(Classify(File("gone.csv", size: null)));
+    }
+
+    [Fact]
+    public void ADeletedFileIsFlaggedByItsPathOnly()
+    {
+        Assert.Equal((FlagKind.Control, "secrets"), Classify(File(".env", size: null, status: ChangeStatus.Deleted)));
+        Assert.Null(Classify(File("assets/logo.png", isBinary: true, size: null, status: ChangeStatus.Deleted)));
     }
 
     [Fact]

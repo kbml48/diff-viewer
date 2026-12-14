@@ -15,7 +15,8 @@ internal sealed record FileFlag(FlagKind Kind, string Category);
 
 // The standard lists of control files and critical points (SPEC-V1.md, "Fichiers à signaler"): not configurable,
 // defined only here (ARCHITECTURE.md, invariant 6) and reused by FlaggedFilesCited (T11).
-// Pattern syntax, compared case-insensitively with the Git path ('/' separators):
+// Pattern syntax, compared case-insensitively with the Git path ('/' separators); lockfiles are the exception, they
+// keep the exact-case matching of their one definition in Diffview.Git.Lockfiles:
 // - "name/" or "a/b/": a folder at any depth, everything below it matches;
 // - "prefix*suffix" (one '*'): a file name at any depth;
 // - anything else: an exact file name at any depth.
@@ -36,7 +37,7 @@ internal static class FileFlags
         new(FlagKind.Control, "diffview configuration", [".diffview.yml"]),
         new(FlagKind.Control, "agent instructions", ["AGENTS.md", "CLAUDE.md", ".opencode/", ".claude/"]),
         new(FlagKind.Control, "CI/CD", [
-            ".github/workflows/", ".gitlab-ci.yml", ".circleci/", "azure-pipelines.yml", "Jenkinsfile", ".travis.yml",
+            ".github/workflows/", ".github/actions/", "action.yml", "action.yaml", ".gitlab-ci.yml", ".gitlab/", ".circleci/", "azure-pipelines.yml", "Jenkinsfile", ".travis.yml",
             "bitbucket-pipelines.yml", ".buildkite/", ".drone.yml", ".woodpecker/", ".woodpecker.yml",
             ".forgejo/workflows/", ".gitea/workflows/",
         ]),
@@ -49,7 +50,7 @@ internal static class FileFlags
             ".netrc",
         ]),
         new(FlagKind.CriticalPoint, Dependencies, [
-            "package.json", ".npmrc", ".yarnrc.yml", "deno.json", "*.csproj", "*.fsproj", "*.vbproj", "Directory.Build.props",
+            "package.json", ".gitmodules", ".npmrc", ".yarnrc.yml", "deno.json", "*.csproj", "*.fsproj", "*.vbproj", "Directory.Build.props",
             "Directory.Build.targets", "Directory.Packages.props", "packages.config", "nuget.config", "global.json",
             "Cargo.toml", "go.mod", "pyproject.toml", "requirements*.txt", "Pipfile", "setup.py", "setup.cfg", "Gemfile",
             "*.gemspec", "composer.json", "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle",
@@ -68,20 +69,19 @@ internal static class FileFlags
     // Null when the file is neither a control file nor a critical point. A control file wins over a critical point,
     // and a rename is classified by both its old and its new path (moving `.env` to `notes.txt` is still flagged);
     // the new path wins between two categories of the same kind. Binary and large files are critical points
-    // of their own, judged on the new content.
+    // of their own, judged on the new content: a deleted binary is not flagged (Git still reports it as binary).
     public static FileFlag? Classify(ChangedFile file)
     {
         string[] paths = file.OldPath is null ? [file.Path] : [file.Path, file.OldPath];
         var byPath = paths.Select(Classify).OfType<FileFlag>().ToList();
         return byPath.FirstOrDefault(flag => flag.Kind == FlagKind.Control)
             ?? byPath.FirstOrDefault()
-            ?? (file.IsBinary ? new FileFlag(FlagKind.CriticalPoint, "binary") : null)
+            ?? (file.IsBinary && file.Status != ChangeStatus.Deleted ? new FileFlag(FlagKind.CriticalPoint, "binary") : null)
             ?? (file.NewBlobSize > LargeFileThreshold ? new FileFlag(FlagKind.CriticalPoint, "large file") : null);
     }
 
     private static FileFlag? Classify(string gitPath)
     {
-        // Lockfiles keep the one definition and exact case of Diffview.Git (ARCHITECTURE.md, invariant 6).
         var rule = _rules.FirstOrDefault(rule => rule.Patterns.Any(pattern => Matches(pattern, gitPath)));
         return rule is not null ? new FileFlag(rule.Kind, rule.Category)
             : Lockfiles.IsLockfile(gitPath) ? new FileFlag(FlagKind.CriticalPoint, Dependencies)
