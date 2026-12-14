@@ -21,6 +21,8 @@ internal sealed class TestRepo : IDisposable
         {
             ["GIT_CONFIG_GLOBAL"] = globalConfig,
             ["GIT_CONFIG_NOSYSTEM"] = "1",
+            // Git never looks for a repository above the test directory (e.g. a temp dir inside a clone).
+            ["GIT_CEILING_DIRECTORIES"] = _root,
         };
         Git = GitAt(RepositoryPath);
 
@@ -61,6 +63,14 @@ internal sealed class TestRepo : IDisposable
         var worktreePath = Path.Combine(_root, "worktrees", branch);
         Git.Run("worktree", "add", "-b", branch, worktreePath);
         return worktreePath;
+    }
+
+    // Creates an empty directory of this test that is not inside any Git repository; returns its path.
+    public string CreateDirectoryOutsideRepository()
+    {
+        var path = Path.Combine(_root, "outside");
+        Directory.CreateDirectory(path);
+        return path;
     }
 
     public void Dispose()
