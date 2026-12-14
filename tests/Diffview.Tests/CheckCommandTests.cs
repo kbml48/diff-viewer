@@ -92,6 +92,38 @@ public class CheckCommandTests
     }
 
     [Fact]
+    public void RealProcessFailsOnAVagueCommitOfTheBranch()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("Add a file", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("b.txt", "b\n");
+        var sha = repo.Commit("fix: wip", "Commit of the branch.");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.CheckFailed, exitCode);
+        Assert.Contains($"FAILURE [readability] {sha[..7]} \"fix: wip\": the summary ", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealProcessFailsOnACommitWhoseBodyIsOnlyTrailers()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("Add a file", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("b.txt", "b\n");
+        var sha = repo.Commit("feat: add another file", "Risk: b.txt");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.CheckFailed, exitCode);
+        Assert.Contains($"FAILURE [readability] {sha[..7]} \"feat: add another file\": the body ", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AnAnalysisReturningAnotherIdIsABug()
     {
         Assert.Throws<InvalidOperationException>(() => Run(new RenamingAnalysis(new FakeAnalysis("declared"), "returned")));
