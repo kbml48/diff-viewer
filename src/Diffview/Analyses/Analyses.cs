@@ -11,5 +11,6 @@ internal static class Registry
         new FlaggedFiles.FlaggedFilesAnalysis(),
         new Readability.ReadabilityAnalysis(),
         new Volume.VolumeAnalysis(),
+        new Config.ConfigAnalysis(),
     ];
 }
