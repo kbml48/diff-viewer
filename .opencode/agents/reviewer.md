@@ -1,6 +1,9 @@
 ---
 description: Independent, read-only code reviewer for the contract `code-review` step. Give it only the name of the base branch.
 mode: subagent
+# The default variant, never the parent's `high`: the review needs no long reasoning (issue #144).
+# It names the provider and the model, so another machine must have `claude-agent/opus`.
+model: claude-agent/opus
 permissions:
   # Read-only: everything is denied, then reading files and the Git history is allowed back.
   - { action: "*", resource: "*", effect: deny }
