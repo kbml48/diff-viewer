@@ -73,19 +73,19 @@ internal static class DiffviewConfigReader
                 case null:
                     errors.Add($"step '{name}' is missing");
                     break;
-                case YamlScalarNode { Value: Todo }:
+                case YamlScalarNode todo when Is(todo, Todo):
                     errors.Add($"step '{name}' is not configured");
                     break;
                 // `build: skip` would otherwise run a command named skip.
-                case YamlScalarNode { Value: Skip }:
-                case YamlMappingNode skipNode when skipNode.Children.Count == 1 && Value(skipNode, Skip) is YamlScalarNode reason && string.IsNullOrWhiteSpace(reason.Value):
+                case YamlScalarNode skip when Is(skip, Skip):
+                case YamlMappingNode skipNode when skipNode.Children.Count == 1 && Value(skipNode, Skip) is YamlScalarNode reason && Text(reason) is null:
                     errors.Add($"step '{name}' is skipped without a reason: write `skip: <reason>`");
                     break;
                 case YamlMappingNode skipNode when skipNode.Children.Count == 1 && Value(skipNode, Skip) is YamlScalarNode reason:
-                    steps.Add(new StepConfig(name, null, reason.Value!.Trim()));
+                    steps.Add(new StepConfig(name, null, Text(reason)));
                     break;
-                case YamlScalarNode command when !string.IsNullOrWhiteSpace(command.Value):
-                    steps.Add(new StepConfig(name, command.Value.Trim(), null));
+                case YamlScalarNode command when Text(command) is not null:
+                    steps.Add(new StepConfig(name, Text(command), null));
                     break;
                 default:
                     errors.Add($"step '{name}' must be a command or `skip: <reason>`");
@@ -94,11 +94,24 @@ internal static class DiffviewConfigReader
         }
     }
 
-    // A key that is not a scalar (`? [a, b]`) is shown as YAML, so it is reported as unknown.
+    // A key that is not a scalar (`? [a, b]`) is shown as YAML, so it is reported as unknown. Keys are compared as
+    // text, whatever their quoting or tag, so that a key is either read or reported as unknown.
     private static IEnumerable<string> Keys(YamlMappingNode node) => node.Children.Keys.Select(key => key.ToString());
 
     private static YamlNode? Value(YamlMappingNode node, string key) =>
-        node.Children.TryGetValue(new YamlScalarNode(key), out var value) ? value : null;
+        node.Children.FirstOrDefault(pair => pair.Key.ToString() == key).Value;
+
+    // The trimmed text of a scalar; null when it is empty or a plain YAML null (`~`, `null`), which must not read
+    // as a command or a reason named "null".
+    private static string? Text(YamlScalarNode node) =>
+        string.IsNullOrWhiteSpace(node.Value)
+        || node.Style == ScalarStyle.Plain && node.Value is "~" or "null" or "Null" or "NULL"
+            ? null
+            : node.Value.Trim();
+
+    // TODO and skip in any case: `build: todo` must not run a command named todo.
+    private static bool Is(YamlScalarNode node, string keyword) =>
+        string.Equals(Text(node), keyword, StringComparison.OrdinalIgnoreCase);
 
     private static ConfigReadResult Invalid(string error) => new(null, [error]);
 }

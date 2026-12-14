@@ -53,6 +53,10 @@ public class DiffviewConfigReaderTests
     [InlineData("version: 1\nsteps:\n  format: f\n  build: { skip: \" \" }\n  static-analysis: s\n  test: t\n  security-scan: c\n", "step 'build' is skipped without a reason")]
     [InlineData("version: 1\nsteps:\n  format: f\n  build: { skip: r, other: 1 }\n  static-analysis: s\n  test: t\n  security-scan: c\n", "step 'build' must be a command or `skip: <reason>`")]
     [InlineData("version: 1\nsteps:\n  format: f\n  build:\n  static-analysis: s\n  test: t\n  security-scan: c\n", "step 'build' must be a command or `skip: <reason>`")]
+    [InlineData("version: 1\nsteps:\n  format: f\n  build: ~\n  static-analysis: s\n  test: t\n  security-scan: c\n", "step 'build' must be a command or `skip: <reason>`")]
+    [InlineData("version: 1\nsteps:\n  format: f\n  build: todo\n  static-analysis: s\n  test: t\n  security-scan: c\n", "step 'build' is not configured")]
+    [InlineData("version: 1\nsteps:\n  format: f\n  build: Skip\n  static-analysis: s\n  test: t\n  security-scan: c\n", "step 'build' is skipped without a reason")]
+    [InlineData("version: 1\nsteps:\n  format: f\n  build: { skip: null }\n  static-analysis: s\n  test: t\n  security-scan: c\n", "step 'build' is skipped without a reason")]
     public void AnInvalidConfigurationHasNoConfigAndRequiresEveryStep(string text, string expectedError)
     {
         var result = DiffviewConfigReader.Parse(text);
@@ -60,6 +64,15 @@ public class DiffviewConfigReaderTests
         Assert.Null(result.Config);
         Assert.StartsWith(expectedError, Assert.Single(result.Errors), StringComparison.Ordinal);
         Assert.Equal(DiffviewConfig.AllSteps, result.RequiredSteps);
+    }
+
+    [Fact]
+    public void QuotedOrTaggedKeysAndQuotedNullsAreReadAsText()
+    {
+        var config = DiffviewConfigReader.Parse(
+            "\"version\": 1\n!!str steps:\n  format: f\n  build: \"null\"\n  static-analysis: s\n  test: t\n  security-scan: c\n").Config!;
+
+        Assert.Equal("null", config.Steps[1].Command);
     }
 
     [Fact]

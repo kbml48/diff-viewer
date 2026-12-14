@@ -109,6 +109,22 @@ public class CheckCommandTests
     }
 
     [Fact]
+    public void RealProcessFailsOnAStepStillTodoInTheConfigurationOfTheBase()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile(".diffview.yml", ValidConfig.Replace("build: b", "build: TODO", StringComparison.Ordinal));
+        repo.Commit("Add the configuration", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("b.txt", "b\n");
+        repo.Commit("feat: add another file", "Commit of the branch.");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.CheckFailed, exitCode);
+        Assert.Contains("FAILURE [config] .diffview.yml: step 'build' is not configured\n", output.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RealProcessFailsOnACommitWhoseBodyIsOnlyTrailers()
     {
         using var repo = new TestRepo();
