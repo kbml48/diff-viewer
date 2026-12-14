@@ -1,7 +1,7 @@
 # Architecture — diffview V1
 
 How the V1 of `SPEC-V1.md` is built: components, shared model, boundaries and invariants.
-Issue numbers (`T4`…) are the V1 milestone tasks that implement each part. An implementation that has to
+`T<n>` and `Q<n>` are the V1 milestone tasks that implement each part (prefix of their GitHub issue title). An implementation that has to
 depart from this document updates it in the same PR and justifies the change in the commit message.
 
 ## Components and data flow
@@ -9,7 +9,7 @@ depart from this document updates it in the same PR and justifies the change in 
 ```
 CLI (Program, System.CommandLine)          parses arguments, maps everything to ExitCodes
  │
- ├─ GitRunner (Diffview.Git)               the only process that talks to Git (T2)
+ ├─ GitRunner (Diffview.Git)               the only class that runs Git (T2)
  │   └─ ReviewRange.Resolve                branch, base, merge-base, git-common-dir (T3)
  │       ├─ ChangedFileReader → ChangedFile[]   merge-base..tip (T4)
  │       └─ CommitReader      → Commit[]        merge-base..tip, no merges (T5)
@@ -35,7 +35,7 @@ All model types are immutable records with `IReadOnlyList` collections; analyses
 
 | Type | Namespace (issue) | Role and fields |
 |---|---|---|
-| `ReviewRange` | `Diffview.Git` (T3, done) | What is reviewed. `Branch` (name shown, `HEAD` if detached), `BranchSha` (tip), `BaseName` (shown and written in the report), `BaseSha`, `MergeBase`, `GitCommonDir` (absolute, shared by worktrees). |
+| `ReviewRange` | `Diffview.Git` (T3) | What is reviewed. `Branch` (name shown, `HEAD` if detached), `BranchSha` (tip), `BaseName` (shown and written in the report), `BaseSha`, `MergeBase`, `GitCommonDir` (absolute, shared by worktrees). |
 | `ChangedFile` | `Diffview.Git` (T4) | A file changed in `MergeBase..BranchSha`. `Path` (new path, `/` separators), `OldPath` (renames only, else null), `Status` (`Added`, `Modified`, `Deleted`, `Renamed`), `Additions`, `Deletions` (0 for pure renames and binaries), `IsBinary`, `NewBlobSize` (bytes, null when deleted), `IsLockfile` (file name in the standard list, defined once in `Lockfiles`). |
 | `Commit` | `Diffview.Git` (T5) | A non-merge commit of the range, oldest first. `Sha`, `Title`, `Body` (without trailers), `Trailers` (`Key`, `Value`, in order, repeated keys kept), `Files` (`Path` after rename, `Additions`, `Deletions`). |
 | `IRepositoryReader` | `Diffview.Git` (T6) | Read-only access for analyses: `ReadFileAt(sha, path)` (e.g. `.diffview.yml` at `BaseSha`) and `ReadCommonDirFile(relativePath)` (e.g. `diffview/<sha>.json`); both return null when absent. Faked in unit tests. |
@@ -43,7 +43,7 @@ All model types are immutable records with `IReadOnlyList` collections; analyses
 | `IAnalysis` | `Diffview.Model` (T6) | `Id` (stable kebab-case, e.g. `volume`, used in JSON) and `AnalysisResult Run(Review review)`. |
 | `AnalysisResult` | `Diffview.Model` (T6) | `Id`, `Findings`, `Details` (analysis-specific record serialised as is in JSON, null if none). |
 | `Finding` | `Diffview.Model` (T6) | `Severity`, `Message` (one line, for humans), `Path` (optional, Git path). |
-| `Severity` | `Diffview.Model` (T6) | Display order: `StrongWarning` (control files), `Failure` (fails `check`), `Warning`, `Info`. |
+| `Severity` | `Diffview.Model` (T6) | Display order of findings: `StrongWarning` (control files), `Failure` (fails `check`), `Warning` (critical points, volume 🟠), `Info`. Critical points also head the file list of the web view (T24). |
 | `Verdict` | `Diffview.Model` (T6) | `Pass` or `Fail` (`pass` / `fail` in JSON); `Fail` if and only if a `Failure` exists. |
 | `DiffviewConfig` | `Diffview.Config` (T12) | `.diffview.yml` read at `BaseSha`: `Version` (1), `Steps` (`Name`, `Command` or `SkipReason`), `RequiredSteps` (steps not skipped, plus `code-review`; all six if invalid). Reading returns the config or a list of errors, never throws. |
 | `ExecutionReport` | `Diffview.Report` (T14, T15) | The agent's report, validated by `report.schema.json` (T13): `Diffview` (1), `Sha`, `Base`, `Agent`, `Steps` (`Name`, `Status`, optional `Command`, `DurationMs`, `Log`, `Summary`). Read from `<GitCommonDir>/diffview/<BranchSha>.json`. |
@@ -63,7 +63,7 @@ One .NET project, `src/Diffview` (CLI and server, one single-file binary), and o
 | `src/Diffview/Report/` | `report.schema.json`, `ReportSchema` (T13), `ExecutionReport` and the template (T15) |
 | `src/Diffview/Output/` | Text rendering of results (`check`, `summary`), JSON DTOs and serializer options |
 | `src/Diffview/Server/` | ASP.NET Core minimal API, Host check, embedded frontend, browser opening (T20–T23) |
-| `tests/Diffview.Tests/<same path>/` | Tests of a source folder mirror its path: `Analyses/Volume/` tests `src/Diffview/Analyses/Volume/` |
+| `tests/Diffview.Tests/<same path>/` | Tests of a source folder mirror its path: `Analyses/Volume/` tests `src/Diffview/Analyses/Volume/` (`ReportSchemaTests.cs`, at the root, predates this rule) |
 | `tests/Diffview.Tests/Architecture/` | Tests of the invariants below (Q1) |
 | `web/` | Vite + React + TypeScript; `web/src/api/` holds the API types and client, views live in `web/src/` |
 
@@ -89,7 +89,7 @@ environment error.
   base and a missing, stale or invalid execution report. Analyses do not throw for such content.
 - An unexpected exception inside an analysis is a diffview bug: it propagates (exit code `2`), so a broken
   analysis can never produce a passing verdict.
-- `check` returns `1` when the verdict is `Fail`, else `0`. `summary` and the server never judge: `0`.
+- `check` returns `1` when the verdict is `Fail`, else `0`. `summary` shows the verdict but returns `0` whatever it is.
 
 ## Server / web boundary
 
@@ -110,8 +110,9 @@ environment error.
 1. **`GitRunner` is the only access to Git.** No other class starts `git` or reads `.git` internals except
    files under `GitCommonDir/diffview/` through `IRepositoryReader`. Only `Diffview.Git` starts processes,
    with one named exception: opening the browser in `Diffview.Server` (T20).
-2. **diffview is read-only** on the reviewed repository and never runs its code (`GitRunner` options).
-   `init` only writes `.diffview.yml`, `AGENTS.md` and `CLAUDE.md`.
+2. **diffview is read-only** on the reviewed repository, except `init`, which only writes `.diffview.yml`,
+   `AGENTS.md` and `CLAUDE.md`. It never runs the repository's code (`GitRunner` options), except Git
+   clean/smudge filters, not covered yet (#103).
 3. **The registry is the only place two analysis PRs touch**: adding an analysis adds a folder and one
    line in `Analyses.cs`.
 4. **Analyses are independent**: each one reads only the `Review`, never another analysis or its result.
@@ -119,7 +120,8 @@ environment error.
    classification of `FlaggedFiles` (T11). Code shared more widely moves to `Model`, `Git` or `Config`.
 5. **Dependencies follow the flow**: `Git` depends on nothing of diffview; `Model` on `Git`; `Config` and
    `Report` on `Git`; `Analyses` on `Model`, `Git`, `Config`, `Report`; `Output` on those; `Server` on
-   `Output` and below; the CLI on everything. Nothing depends on the CLI or the server.
+   `Output` and below; the CLI on everything. Nothing depends on the CLI or the server (checked on type references: the CLI
+   lives in the root namespace `Diffview`, visible everywhere without `using`).
 6. **One definition per standard list**: lockfiles (`Git`, T4), control files and critical points
    (`FlaggedFiles`, T9), commit types and vague summaries (`Readability`, T10).
 7. **The server listens on `127.0.0.1` only**, rejects foreign `Host` headers and only serves paths of
@@ -145,8 +147,9 @@ tests (Q1) use these categories. Paths not listed are `unclassified`.
 | `web/src/**/*.test.ts(x)` | test | Vitest tests |
 | `tests/Diffview.Tests/Git/TestRepo.cs`, `tests/Diffview.Tests/Fixtures/` | fixture | temporary repositories and test helpers |
 | `web/src/test-setup.ts`, `web/src/api/samples/` | fixture | test setup and shared JSON samples |
-| `*.csproj`, `Directory.*.props`, `nuget.config`, `global.json`, `web/*.json`, `web/*.config.*`, `web/*.js` | docs-config | build and dependency settings (also critical points for diffview) |
-| `*.md`, `templates/`, `scripts/`, `.github/`, `.opencode/`, `.githooks/` | docs-config | documentation, contract and tooling |
+| `templates/` | critical | embedded in the binary: what `init` writes, hence the rules `check` enforces |
+| `*.csproj`, `packages.lock.json`, `Directory.*.props`, `nuget.config`, `global.json`, `web/*.json`, `web/*.config.*`, `web/*.js` | docs-config | build and dependency settings (also critical points for diffview) |
+| `*.md`, `scripts/`, `.github/`, `.opencode/`, `.githooks/` | docs-config | documentation and tooling |
 
 ## Decisions
 
@@ -158,7 +161,8 @@ tests (Q1) use these categories. Paths not listed are `unclassified`.
   Git and cannot run arbitrary Git commands.
 - **`DiffviewConfig` in `Config/`, not in `Analyses/Config/`**: `report --template` and the `Contract`
   analysis need it, and the CLI must not depend on an analysis.
-- **Config and report problems are findings, not exceptions**: `check` must report every problem at once.
+- **Config and report problems are findings, not exceptions**, for `check` and `summary`: they must report
+  every problem at once. `report --template` cannot build a skeleton without a valid config: exit code `2`.
 - **Hand-written TypeScript types plus a shared sample** rather than generated types (OpenAPI, TypeGen):
   three endpoints do not justify another toolchain in the build.
 - **Reflection-based `System.Text.Json`** rather than source generation: every `Details` type would have to
