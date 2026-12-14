@@ -16,7 +16,7 @@ CLI (Program, System.CommandLine)          parses arguments, maps everything to 
  │
  ├─ Review (Diffview.Model)                range + files + commits + read-only repository access (T6)
  │   └─ analysis registry (Analyses.cs)    IAnalysis[] ── Run(review) ──► AnalysisResult[] (T6…T14)
- │       └─ Verdict.From(results)          Fail if at least one Failure finding, else Pass (T6)
+ │       └─ Verdicts.From(results)         Fail if at least one Failure finding, else Pass (T6)
  │
  └─ consumers of the results (siblings, each in its own namespace)
      ├─ `check` (CLI + Diffview.Output)    text; the CLI maps the verdict to exit code 0 / 1 (T6)
@@ -39,12 +39,12 @@ All model types are immutable records with `IReadOnlyList` collections; analyses
 | `ChangedFile` | `Diffview.Git` (T4) | A file changed in `MergeBase..BranchSha`. `Path` (new path, `/` separators), `OldPath` (renames only, else null), `Status` (`Added`, `Modified`, `Deleted`, `Renamed`), `Additions`, `Deletions` (0 for pure renames and binaries; a submodule counts its "Subproject commit" lines), `IsBinary`, `NewBlobSize` (bytes, null when deleted or for a submodule), `IsLockfile` (file name in the standard list, defined once in `Lockfiles`). |
 | `Commit` | `Diffview.Git` (T5) | A non-merge commit of the range, oldest first. `Sha`, `Title`, `Body` (without trailers), `Trailers` (`Key`, `Value`, in order, repeated keys kept), `Files` (`Path` after rename, `Additions`, `Deletions`). |
 | `IRepositoryReader` | `Diffview.Git` (T6) | Read-only access for analyses: `ReadFileAt(sha, path)` (e.g. `.diffview.yml` at `BaseSha`) and `ReadCommonDirFile(relativePath)` (e.g. `diffview/<sha>.json`); both return null when absent. Faked in unit tests. |
-| `Review` | `Diffview.Model` (T6) | Input of every analysis: `Range`, `Files`, `Commits`, `Repository` (`IRepositoryReader`). |
+| `Review` | `Diffview.Model` (T6) | Input of every analysis: `Range`, `Files`, `Commits`, `Repository` (`IRepositoryReader`). Built by `Review.Load(git, branch, baseRef)`. |
 | `IAnalysis` | `Diffview.Model` (T6) | `Id` (stable kebab-case, e.g. `volume`, used in JSON) and `AnalysisResult Run(Review review)`. |
 | `AnalysisResult` | `Diffview.Model` (T6) | `Id`, `Findings`, `Details` (analysis-specific record serialised as is in JSON, null if none). |
 | `Finding` | `Diffview.Model` (T6) | `Severity`, `Message` (one line, for humans), `Path` (optional, Git path). |
 | `Severity` | `Diffview.Model` (T6) | Display order of findings: `StrongWarning` (control files), `Failure` (fails `check`), `Warning` (critical points, volume 🟠), `Info`. Critical points also head the file list of the web view (T24). |
-| `Verdict` | `Diffview.Model` (T6) | `Pass` or `Fail` (`pass` / `fail` in JSON); `Fail` if and only if a `Failure` exists. |
+| `Verdict` | `Diffview.Model` (T6) | `Pass` or `Fail` (`pass` / `fail` in JSON); `Fail` if and only if a `Failure` exists, computed by `Verdicts.From(results)` (an enum has no static method). |
 | `DiffviewConfig` | `Diffview.Configuration` (T12) | `.diffview.yml` read at `BaseSha`: `Version` (1), `Steps` (`Name`, `Command` or `SkipReason`), `RequiredSteps` (steps not skipped, plus `code-review`; all six if invalid). Reading returns the config or a list of errors, never throws. |
 | `ExecutionReport` | `Diffview.Report` (T14, T15) | The agent's report, validated by `report.schema.json` (T13): `Diffview` (1), `Sha`, `Base`, `Agent`, `Steps` (`Name`, `Status`, optional `Command`, `DurationMs`, `Log`, `Summary`). Read from `<GitCommonDir>/diffview/<BranchSha>.json`. |
 
@@ -58,7 +58,7 @@ One .NET project, `src/Diffview` (CLI and server, one single-file binary), and o
 | `src/Diffview/` (`Diffview`) | `Program`, `ExitCodes`, one class per command (`InitCommand`, …) |
 | `src/Diffview/Git/` | `GitRunner`, `ReviewRange`, readers of files and commits, `Lockfiles`, `IRepositoryReader` and its Git implementation, unified diff parser (T21) |
 | `src/Diffview/Model/` | `Review`, `IAnalysis`, `AnalysisResult`, `Finding`, `Severity`, `Verdict` |
-| `src/Diffview/Analyses/` | `Analyses.cs` (the registry) and one folder per analysis: `Volume` (T7), `Split` (T8), `FlaggedFiles` (T9), `Readability` (T10), `FlaggedFilesCited` (T11), `Config` (T12), `Contract` (T14) |
+| `src/Diffview/Analyses/` | `Analyses.cs` (the registry, class `Registry`: a class named `Analyses` would hide its own namespace) and one folder per analysis: `Volume` (T7), `Split` (T8), `FlaggedFiles` (T9), `Readability` (T10), `FlaggedFilesCited` (T11), `Config` (T12), `Contract` (T14) |
 | `src/Diffview/Configuration/` | `DiffviewConfig` and its YAML reader (T12), shared by the `Config` and `Contract` analyses and `report --template`. Not named `Config`, so that it never collides with the `Diffview.Analyses.Config` analysis namespace |
 | `src/Diffview/Report/` | `report.schema.json`, `ReportSchema` (T13), `ExecutionReport` and the template (T15) |
 | `src/Diffview/Output/` | Text rendering of results (`check`, `summary`), JSON DTOs and serializer options |
