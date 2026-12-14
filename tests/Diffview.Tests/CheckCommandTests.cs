@@ -71,7 +71,7 @@ public class CheckCommandTests
     }
 
     [Fact]
-    public void RealProcessSucceedsOnARepositoryWithTheEmptyRegistry()
+    public void RealProcessSucceedsOnABranchWithoutFindings()
     {
         using var repo = new TestRepo();
         repo.WriteFile("a.txt", "a\n");
