@@ -92,15 +92,17 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   again (starting it again unblocks it).
   It requires [herdr](https://github.com/herdrdev/herdr) (installation: <https://herdr.dev/tui/docs/install/>),
   its OpenCode plugin (`herdr integration install opencode`, which reports the agent states) and a
-  running herdr server (`herdr`, or a systemd user service running `herdr server`) whose `PATH`
-  contains `opencode`.
+  running herdr server (`herdr`, or a systemd user service `herdr.service` running `herdr server`)
+  whose `PATH` contains `opencode`.
 - Task session (`/task <issue number>`): an opencode TUI that the orchestrator starts in the worktree,
   in a herdr workspace and agent both named `task-<n>`, with an empty context and only the issue
   number. It implements the issue, then follows `/finish` up to the PR. It never creates a branch or
   touches `main`, and resolves conflicts by merging `origin/main`: a rebase would need a force push.
   Such a PR can only be squash-merged. The human can open its workspace (`herdr`) at any time, read
-  it and write in it. A permission request (control files) waits for the human's answer: the
-  orchestrator comments on the issue and waits. A rejected request stops the task as blocked.
+  it and write in it; typing does not change its state, so the orchestrator may prompt an idle
+  session (relaunch after a conflict or failing checks) while the human types. A permission request
+  (control files) waits for the human's answer: the orchestrator comments on the issue and waits.
+  A rejected request stops the task as blocked.
 - `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose
   dependencies are closed, asks for confirmation and creates its branch from `origin/main` in the
   current checkout, which may be a worktree. For working by hand, without the orchestrator.
