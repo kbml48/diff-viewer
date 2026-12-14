@@ -1,0 +1,104 @@
+using System.Diagnostics;
+using Diffview.Tests.Git;
+
+namespace Diffview.Tests;
+
+// End-to-end: runs the real diffview process, whose working directory decides the repository.
+public sealed class InitCommandTests : IDisposable
+{
+    // The parent folder of every TestRepo.
+    private static readonly string _testsRoot = Path.Combine(Path.GetTempPath(), "diffview-tests");
+
+    private readonly TestRepo _repo = new();
+
+    public void Dispose() => _repo.Dispose();
+
+    // The test project copies templates/diffview.yml next to its binaries (Diffview.Tests.csproj).
+    private static byte[] TemplateBytes => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "templates", "diffview.yml"));
+
+    private string ConfigPath => Path.Combine(_repo.RepositoryPath, ".diffview.yml");
+
+    [Fact]
+    public void CreatesTheConfigurationFromTheTemplateAtTheRepositoryRoot()
+    {
+        var (exitCode, output, error) = RunDiffview(_repo.RepositoryPath, "init");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(TemplateBytes, File.ReadAllBytes(ConfigPath));
+        Assert.StartsWith("Created .diffview.yml", output, StringComparison.Ordinal);
+        Assert.Empty(error);
+    }
+
+    [Fact]
+    public void CreatesTheConfigurationAtTheRootWhenRunFromASubdirectory()
+    {
+        var subdirectory = Path.Combine(_repo.RepositoryPath, "src", "nested");
+        Directory.CreateDirectory(subdirectory);
+
+        var (exitCode, _, _) = RunDiffview(subdirectory, "init");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(TemplateBytes, File.ReadAllBytes(ConfigPath));
+        Assert.False(File.Exists(Path.Combine(subdirectory, ".diffview.yml")));
+    }
+
+    [Fact]
+    public void LeavesAnExistingConfigurationUnchanged()
+    {
+        const string Existing = "version: 1\nsteps:\n  build: make\n";
+        _repo.WriteFile(".diffview.yml", Existing);
+
+        var (exitCode, output, error) = RunDiffview(_repo.RepositoryPath, "init");
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.Equal(Existing, File.ReadAllText(ConfigPath));
+        Assert.Equal(".diffview.yml already exists: left unchanged.", output.TrimEnd());
+        Assert.Empty(error);
+    }
+
+    [Fact]
+    public void FailsWithAnExplicitMessageOutsideAGitRepository()
+    {
+        var directory = Path.Combine(_testsRoot, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var (exitCode, output, error) = RunDiffview(directory, "init");
+
+            Assert.Equal(ExitCodes.UsageError, exitCode);
+            Assert.Empty(output);
+            Assert.Contains("inside the working tree of a Git repository", error, StringComparison.Ordinal);
+            Assert.False(File.Exists(Path.Combine(directory, ".diffview.yml")));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    // Runs the diffview assembly copied next to the tests by the project reference, through the
+    // `dotnet` host on the PATH (the apphost may not find the runtime on every machine).
+    private static (int ExitCode, string Output, string Error) RunDiffview(string workingDirectory, params string[] args)
+    {
+        var startInfo = new ProcessStartInfo("dotnet")
+        {
+            WorkingDirectory = workingDirectory,
+            UseShellExecute = false,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+        };
+        startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "diffview.dll"));
+        foreach (var arg in args)
+        {
+            startInfo.ArgumentList.Add(arg);
+        }
+        // Git must not find a repository above the test directories (the temporary folder could be in one).
+        startInfo.Environment["GIT_CEILING_DIRECTORIES"] = _testsRoot;
+
+        using var process = Process.Start(startInfo)!;
+        var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEnd();
+        process.WaitForExit();
+        return (process.ExitCode, output, error.Result);
+    }
+}

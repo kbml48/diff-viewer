@@ -103,7 +103,10 @@ internal static class Program
         SetNotImplemented(report);
 
         var init = new Command("init", "Create the diffview configuration and write the contract into AGENTS.md / CLAUDE.md.");
-        SetNotImplemented(init);
+        init.SetAction(parseResult => InitCommand.Run(
+            Directory.GetCurrentDirectory(),
+            parseResult.InvocationConfiguration.Output,
+            parseResult.InvocationConfiguration.Error));
 
         root.Subcommands.Add(summary);
         root.Subcommands.Add(check);
