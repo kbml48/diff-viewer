@@ -19,8 +19,8 @@ CLI (Program, System.CommandLine)          parses arguments, maps everything to 
  │       └─ Verdict.From(results)          Fail if at least one Failure finding, else Pass (T6)
  │
  └─ consumers of the results (siblings, each in its own namespace)
-     ├─ `check`, `summary` (CLI + Diffview.Output)  text, or `--json` (SummaryDto); the CLI maps the
-     │                                              verdict to exit code 0 / 1 (T6, T16)
+     ├─ `check` (CLI + Diffview.Output)    text; the CLI maps the verdict to exit code 0 / 1 (T6)
+     ├─ `summary` (CLI + Diffview.Output)  text, or `--json` (SummaryDto), exit code 0 (T16)
      ├─ `report` (CLI + Diffview.Report)  `--schema` (T13), `--template` from DiffviewConfig (T15)
      └─ server (Diffview.Server)  /api/summary (= SummaryDto from Output), /api/diff, /api/commits (T20–T22)
          └─ web/ (React SPA, embedded in the binary)  renders the JSON, computes nothing (T23–T29)
@@ -102,14 +102,17 @@ environment error.
 - The JSON contract is a set of DTO records in `Diffview.Output`, mapped from the model; `summary --json`
   and `/api/summary` serialize the same `SummaryDto` (T16, T20). `Details` is serialized by its runtime type.
 - TypeScript types are written by hand in one module, `web/src/api/types.ts` (T24), mirroring the DTOs.
-  They stay aligned through a checked-in sample, `web/src/api/samples/summary.json`: a .NET test asserts
-  that the JSON produced for a `TestRepo` has the same property names as the sample. On the web side, a
-  JSON import types every string as `string`, so the sample is checked in two parts: the type check assigns
-  it to `Widened<Summary>` (each string-literal union widened to `string`: names and shapes are checked),
-  and a Vitest test asserts that each enum-valued field holds a value of its union, declared once in
-  `types.ts` as an `as const` array. A renamed field or value fails one side. The comparison stops at each
-  `details` object, typed `unknown` in `types.ts` and narrowed by the view that reads it (T28): an analysis
-  PR never edits the sample, so invariant 3 holds.
+  They stay aligned through two checked-in samples in `web/src/api/samples/`, each checked by both sides:
+  - `summary.json`: a .NET test asserts that the JSON produced for a `TestRepo` has exactly the property
+    names of the sample, recursively; the web type check assigns the sample to `Widened<Summary>` (each
+    string-literal union widened to `string`, since a JSON import types every string as `string`);
+  - `enums.json`: the values of every serialized enum (`verdict`, `severity`, file `status`…); a .NET test
+    asserts they equal the C# enum values, a Vitest test that they equal the `as const` arrays from which
+    `types.ts` derives its unions.
+
+  A renamed, added or removed field or enum value fails one side. Both sides stop at each `details`
+  object, typed `unknown` in `types.ts` and narrowed by the view that reads it (T28): an analysis PR never
+  edits the samples, so invariant 3 holds.
 - The web view only displays: verdict, severities and order come from the API. Repository content (paths,
   messages, diff lines) is untrusted and rendered as text, never as HTML.
 
@@ -132,10 +135,12 @@ environment error.
    - `Git`: nothing of diffview;
    - `Model` and `Configuration`: `Git`;
    - `Report`: `Git`, `Configuration` (the template lists the required steps);
-   - `Analyses`: `Model`, `Git`, `Configuration`, `Report`;
+   - `Analyses`: `Model`, `Git`, `Configuration`, `Report`. The registry (`Diffview.Analyses`) references
+     every analysis; an analysis namespace (`Diffview.Analyses.<Name>`) references another one only for the
+     exceptions of invariant 4. Outside `Analyses`, only the registry is referenced, never an analysis;
    - `Output`: `Model`, `Git`, `Configuration`, `Report`, never `Analyses` (`Details` is serialized as an
      object);
-   - `Server`: `Output`, `Analyses` (the registry), `Model`, `Git`, `Configuration`, `Report`;
+   - `Server`: `Output`, the registry, `Model`, `Git`, `Configuration`, `Report`;
    - CLI (root namespace `Diffview`, including `ExitCodes`): everything. Nothing depends on the CLI or
      `Server`; only the CLI maps a `Verdict` to an exit code.
 6. **One definition per standard list**: lockfiles (`Git`, T4), control files and critical points
@@ -150,15 +155,16 @@ the verdict, exit codes or security; it is unrelated to the "critical points" di
 repositories it reviews. The review map (Q3) and the architecture tests (Q1) use these categories.
 Patterns follow `.gitignore` syntax, relative to the repository root (a pattern without `/` matches at
 any depth). Rows are read in order and the **first matching row wins**; a path matching no row is
-`unclassified`.
+`unclassified`: Q3 lists it apart, and it is reviewed as critical until the map gets a row for it.
 
 | Path | Category | Reason |
 |---|---|---|
 | `tests/Diffview.Tests/Git/TestRepo.cs`, `tests/Diffview.Tests/Fixtures/` | fixture | temporary repositories and test helpers |
-| `web/src/test-setup.ts`, `web/src/api/samples/` | fixture | test setup and shared JSON samples |
+| `web/src/test-setup.ts` | fixture | test setup |
 | `web/src/**/*.test.ts`, `web/src/**/*.test.tsx` | test | Vitest tests |
 | `templates/` | critical | embedded in the binary: what `init` writes, hence the rules `check` enforces |
 | `src/Diffview/Diffview.csproj` | critical | decides what the binary embeds (templates, schema, frontend) and how it is published |
+| `.diffview.yml`, `scripts/`, `.github/workflows/` | critical | define or run the contract steps and CI gates of this repository: a change can weaken them |
 | `*.csproj`, `packages.lock.json`, `Directory.*.props`, `nuget.config`, `global.json`, `diffview.slnx`, `web/*.json`, `web/*.config.*`, `web/*.js`, `web/.npmrc`, `web/.nvmrc`, `web/.prettierignore` | docs-config | build and dependency settings (also flagged by diffview as dependencies) |
 | `tests/Diffview.Tests/` | test | unit, integration and end-to-end tests |
 | `src/Diffview/*.cs` (`Diffview`) | critical | parses arguments and maps every outcome to an exit code |
@@ -169,8 +175,9 @@ any depth). Rows are read in order and the **first matching row wins**; a path m
 | `src/Diffview/Report/` | critical | schema and reading of the execution report |
 | `src/Diffview/Server/` | critical | network exposure: binding, Host check, path validation |
 | `src/Diffview/Output/` | production | renders results computed elsewhere; the JSON contract of the web view |
+| `web/src/api/samples/` | production | the JSON contract shared by the server and the web view |
 | `web/src/`, `web/index.html` | production | displays the API; computes no verdict |
-| `*.md`, `LICENSE`, `.diffview.yml`, `.gitattributes`, `.gitignore`, `.editorconfig`, `scripts/`, `.github/`, `.opencode/`, `.githooks/` | docs-config | documentation, this repository's own configuration and tooling |
+| `*.md`, `LICENSE`, `.gitattributes`, `.gitignore`, `.editorconfig`, `scripts/`, `.github/`, `.opencode/`, `.githooks/` | docs-config | documentation, this repository's own configuration and tooling |
 
 ## Decisions
 
@@ -188,4 +195,6 @@ any depth). Rows are read in order and the **first matching row wins**; a path m
   three endpoints do not justify another toolchain in the build.
 - **Reflection-based `System.Text.Json`** rather than source generation: every `Details` type would have to
   be registered in one shared context, a second place where analysis PRs meet. Revisit with Native AOT.
+- **An invalid configuration requires all six steps** rather than none: a broken `.diffview.yml` must not
+  let a report with missing steps pass (fail closed).
 - **Analysis bugs propagate** rather than becoming a `Failure`: a tool error must not read as a branch problem.
