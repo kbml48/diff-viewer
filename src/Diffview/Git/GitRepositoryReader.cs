@@ -15,10 +15,16 @@ internal sealed class GitRepositoryReader(GitRunner git, string gitCommonDir) : 
         // Git error, and never applies filters or textconv (no --filters, no --textconv).
         var output = git.RunWithInput($"{sha}:{path}\n", "cat-file", "--batch");
         var headerEnd = output.IndexOf('\n', StringComparison.Ordinal);
-        var header = (headerEnd < 0 ? output : output[..headerEnd]).Split(' ');
+        var headerLine = headerEnd < 0 ? output : output[..headerEnd];
+        // "<sha>:<path> missing" repeats the name, which may hold spaces: matched before splitting.
+        if (headerLine == $"{sha}:{path} missing")
+        {
+            return null;
+        }
+        // Otherwise "<object id> <type> <size>", without spaces in any field.
+        var header = headerLine.Split(' ');
         return header switch
         {
-            [_, "missing"] => null,
             // A directory or a submodule at that path is not a file either.
             [_, "tree" or "commit", _] => null,
             // The content is followed by one line feed, which is not part of it.
@@ -32,7 +38,8 @@ internal sealed class GitRepositoryReader(GitRunner git, string gitCommonDir) : 
     {
         var root = Path.GetFullPath(gitCommonDir);
         var fullPath = Path.GetFullPath(Path.Combine(root, relativePath));
-        // A rooted or "../" path would read outside the common directory.
+        // A rooted or "../" path would read outside the common directory. The check is textual: a symbolic
+        // link inside the common directory is followed, as only the local user can create one there.
         if (!fullPath.StartsWith(Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
         {
             throw new ArgumentException($"'{relativePath}' is not a path under the Git common directory.");

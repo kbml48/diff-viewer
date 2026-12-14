@@ -16,11 +16,14 @@ internal static class CheckText
             .OrderBy(item => item.Finding.Severity);
         foreach (var (id, finding) in findings)
         {
-            var location = finding.Path is null ? "" : $"{finding.Path}: ";
-            output.WriteLine($"{Label(finding.Severity)} [{id}] {location}{finding.Message}");
+            var location = finding.Path is null ? "" : $"{OneLine(finding.Path)}: ";
+            output.WriteLine($"{Label(finding.Severity)} [{id}] {location}{OneLine(finding.Message)}");
         }
         output.WriteLine(verdict == Verdict.Pass ? "Verdict: pass" : "Verdict: fail");
     }
+
+    // One finding per line, even if a Git path or a message quoting the branch holds a line break.
+    private static string OneLine(string text) => text.ReplaceLineEndings(" ");
 
     private static string Label(Severity severity) => severity switch
     {

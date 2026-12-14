@@ -36,6 +36,7 @@ public sealed class GitRepositoryReaderTests : IDisposable
 
         Assert.Null(_reader.ReadFileAt(sha, ".diffview.yml"));
         Assert.Null(_reader.ReadFileAt(sha, "dir"));
+        Assert.Null(_reader.ReadFileAt(sha, "dir/missing file.yml"));
     }
 
     [Fact]

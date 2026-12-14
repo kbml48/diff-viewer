@@ -32,15 +32,16 @@ internal static class DiffviewProcess
         }
 
         using var process = Process.Start(startInfo)!;
+        // Both streams are read asynchronously: a blocking read would wait for a hung process forever.
         var error = process.StandardError.ReadToEndAsync();
-        var output = process.StandardOutput.ReadToEnd();
+        var output = process.StandardOutput.ReadToEndAsync();
         // A hung diffview or git fails the test instead of blocking the whole run.
         if (!process.WaitForExit(TimeSpan.FromMinutes(1)))
         {
             process.Kill(entireProcessTree: true);
             Assert.Fail($"diffview {string.Join(' ', args)} did not exit within one minute.");
         }
-        return (process.ExitCode, output, error.Result);
+        return (process.ExitCode, output.Result, error.Result);
     }
 
     public static (int ExitCode, string Output, string Error) RunDiffview(string workingDirectory, params string[] args) =>

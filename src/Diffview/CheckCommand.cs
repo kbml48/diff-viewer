@@ -9,7 +9,7 @@ internal static class CheckCommand
 {
     public static int Run(Review review, IReadOnlyList<IAnalysis> analyses, TextWriter output)
     {
-        var results = analyses.Select(analysis => analysis.Run(review)).ToList();
+        var results = AnalysisRunner.RunAll(review, analyses);
         var verdict = Verdicts.From(results);
         CheckText.Write(output, review.Range, results, verdict);
         return verdict == Verdict.Pass ? ExitCodes.Success : ExitCodes.CheckFailed;

@@ -88,6 +88,45 @@ public class CheckCommandTests
     }
 
     [Fact]
+    public void AnAnalysisReturningAnotherIdIsABug()
+    {
+        Assert.Throws<InvalidOperationException>(() => Run(new RenamingAnalysis(new FakeAnalysis("declared"), "returned")));
+    }
+
+    private sealed class RenamingAnalysis(IAnalysis inner, string returnedId) : IAnalysis
+    {
+        public string Id => inner.Id;
+
+        public AnalysisResult Run(Review review) => inner.Run(review) with { Id = returnedId };
+    }
+
+    [Fact]
+    public void LineBreaksInAFindingAreNotPrinted()
+    {
+        var (_, output) = Run(new FakeAnalysis("first", new Finding(Severity.Info, "two\nlines", "odd\r\npath")));
+
+        Assert.Contains("INFO [first] odd path: two lines\n", output.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealProcessReviewsTheBranchAndBaseGivenOnTheCommandLine()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("Add a file", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("b.txt", "b\n");
+        repo.Commit("feat: add another file", "Commit of the branch.");
+        repo.Git.Run("switch", "main");
+        repo.Git.Run("branch", "other");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check", "feature", "--base", "other"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.Success, exitCode);
+        Assert.StartsWith("Reviewing feature against other.\n", output.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RealProcessOutsideAGitRepositoryReportsAnErrorWithExitCode2()
     {
         using var repo = new TestRepo();
