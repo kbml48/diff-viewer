@@ -65,7 +65,8 @@ non-zero on a failure, otherwise:
 
 Run a cycle now, then after handling each event (each background command you started that finishes).
 
-1. The state call.
+1. The state call: once per cycle or event, never again in between (a missed `compact: yes` is
+   a missed compaction).
 2. Own tasks:
    - issue blocked, task session running: it belongs to the human, never listen to it;
    - issue not blocked, task session running but not listened to (after a restart of your

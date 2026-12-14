@@ -19,8 +19,8 @@ public sealed class OrchestratorStateScriptTests : IDisposable
             {"url":"u22","headRefName":"feat/7-thing"}, {"url":"u21","headRefName":"feat/9-fork","isCrossRepository":true}]' ;;
           "pr list --head feat/7-thing "*) echo '[{"url":"u22","state":"OPEN","createdAt":"2026-02"},
             {"url":"u19","state":"CLOSED","createdAt":"2026-01"}]' ;;
-          "issue view 7 "*) echo '["Orchestrateur : tâche bloquée (démarrage impossible).", "Orchestrateur : tâche démarrée (b).",
-            "Orchestrateur : relance de la session de tâche (checks en échec)."]' ;;
+          "issue view 7 "*) echo '["Orchestrateur : tâche bloquée (x).", "Orchestrateur : tâche démarrée (b).",
+            "Orchestrateur : relance de la session de tâche (checks en échec).", "Orchestrateur : tâche bloquée (démarrage impossible)."]' ;;
           *) echo "unexpected: gh $*" >&2; exit 1 ;;
         esac
         """;
@@ -86,13 +86,13 @@ public sealed class OrchestratorStateScriptTests : IDisposable
             $"""
             compact: no
             rules: read them again from main
-            start-blocked: no
+            start-blocked: yes
             slots: 2 of 3
             issue #7 own branch=feat/7-thing dir={ownDir}
               task=repo-{hash}-task-7 session=live/idle running=no listened=no
               pr=OPEN u22 watched=no
-              blocked=no relaunches=checks en échec
-              last-comment=Orchestrateur : relance de la session de tâche (checks en échec).
+              blocked=yes relaunches=checks en échec
+              last-comment=Orchestrateur : tâche bloquée (démarrage impossible).
             issue #8 not-own branch=fix/8-other dir=-
               task=repo-{hash}-task-8 session=none running=no listened=no
 

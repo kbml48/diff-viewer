@@ -51,18 +51,16 @@ const root = text('git', ['rev-parse', '--show-toplevel']);
 const ownDir = path.join(path.dirname(root), `${path.basename(root)}.worktrees`);
 const me = text('gh', ['api', 'user', '--jq', '.login']);
 
-// Compaction rhythm and rules changes, counted per clone.
+// Compaction rhythm and rules changes, counted per clone; only a successful call counts.
 const counterFile = path.join(commonDir, 'orchestrator', 'state.json');
 let counter = { calls: 0, rules: null };
-if (fs.existsSync(counterFile)) counter = JSON.parse(fs.readFileSync(counterFile, 'utf8'));
+try {
+  if (fs.existsSync(counterFile)) counter = JSON.parse(fs.readFileSync(counterFile, 'utf8'));
+} catch (error) {
+  fail(`unreadable ${counterFile} (${error.message}): delete it to start counting again`);
+}
 const rules = text('git', ['rev-parse', `origin/main:${RULES}`]);
 const compact = (counter.calls + 1) % COMPACT_EVERY === 0;
-console.log(`compact: ${compact ? 'yes' : 'no'}`);
-console.log(`rules: ${counter.rules === rules ? 'unchanged' : 'read them again from main'}`);
-// After a compaction, the next call asks to read the rules again.
-counter = { calls: counter.calls + 1, rules: compact ? null : rules };
-fs.mkdirSync(path.dirname(counterFile), { recursive: true });
-fs.writeFileSync(counterFile, JSON.stringify(counter));
 
 // Issues in progress: a branch `<type>/<n>-<slug>` locally or as the head of an open PR of this
 // repository, or a worktree `<n>-<slug>`; own tasks are the worktrees under ownDir.
@@ -100,9 +98,11 @@ for (const entry of [...issues.values()].sort((a, b) => a.n - b.n)) {
     session = `${terminal.state}/${status}`;
     running = terminal.state === 'live' && ['working', 'blocked', 'null'].includes(status);
   } else {
+    // hc 0.1.23 prints its error JSON on stderr. `blocked`: the terminal waits for the human.
     let kind;
     try { kind = JSON.parse(get.stderr).error?.kind; } catch { /* not hc JSON: an unexpected failure */ }
-    if (kind !== 'not_found') fail(`hc get ${task}: ${get.stderr.trim()}`);
+    if (kind === 'blocked') [session, running] = ['live/blocked', true];
+    else if (kind !== 'not_found') fail(`hc get ${task}: ${get.stderr.trim()}`);
   }
   const listened = run('pgrep', ['-af', `[l]isten-${task}$`], true).status === 0;
   const watched = run('pgrep', ['-af', `[w]atch-pr-${entry.n}$`], true).status === 0;
@@ -129,6 +129,11 @@ for (const entry of [...issues.values()].sort((a, b) => a.n - b.n)) {
   report.push(...out);
 }
 
+console.log(`compact: ${compact ? 'yes' : 'no'}`);
+console.log(`rules: ${counter.rules === rules ? 'unchanged' : 'read them again from main'}`);
 console.log(`start-blocked: ${startBlocked ? 'yes' : 'no'}`);
 console.log(`slots: ${slots} of ${SLOTS}`);
 console.log(report.join('\n'));
+// After a compaction, the next call asks to read the rules again.
+fs.mkdirSync(path.dirname(counterFile), { recursive: true });
+fs.writeFileSync(counterFile, JSON.stringify({ calls: counter.calls + 1, rules: compact ? null : rules }));
