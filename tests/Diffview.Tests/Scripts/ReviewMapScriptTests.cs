@@ -85,7 +85,9 @@ public sealed class ReviewMapScriptTests : IDisposable
         _repo.Git.Run("mv", "src/Diffview/Output/Old.cs", "src/Diffview/Git/Renamed.cs");
         _repo.WriteFile("src/Diffview/Git/Renamed.cs", "one\ntwo\nTHREE\nfour\nfive\n");
         _repo.Commit("feat: change one file per category", "Input of the review map.");
-        // `|` is not allowed in a Windows file name: the file only exists in the index.
+        // `|` is not allowed in a Windows file name: the file only exists in the index, and Git for
+        // Windows only accepts such a path there with core.protectNTFS off (on by default).
+        _repo.Git.Run("config", "core.protectNTFS", "false");
         var blob = _repo.Git.Run("hash-object", "-w", "README.md").Trim();
         _repo.Git.Run("update-index", "--add", "--cacheinfo", $"100644,{blob},tools/a|b.txt");
         _repo.Git.Run("commit", "--message", "chore: add a file", "--message", "Its path needs escaping.");
