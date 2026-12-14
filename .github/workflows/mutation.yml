@@ -31,6 +31,10 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
+      # Always restore, even when scripts/mutation has nothing to mutate: the post-run step of
+      # setup-dotnet (cache: true) fails when the NuGet packages folder does not exist.
+      - name: Restore the NuGet packages
+        run: dotnet restore diffview.slnx
       - name: Run Stryker.NET on the changed files
         # Explicit bash: GitHub then adds pipefail, so a failure of the script is not hidden by tee.
         shell: bash
