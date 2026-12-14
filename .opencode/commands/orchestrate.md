@@ -48,8 +48,18 @@ Run a cycle now, then after handling each event (each background command you sta
 
 1. `git fetch --prune origin`, then rebuild the state.
 2. Own tasks without a running session, by the state of their branch's PR:
-   - merged: `git worktree remove "<dir>"`, `git branch -D <branch>`, `rm "<log>"`. If one fails,
-     tell the human and leave it: never `--force`;
+   - merged, in this order. Stop at the first failing step, tell the human what is left to clean
+     up, and never `--force`:
+     1. note the sessions of the worktree, whatever their title, with `<dir>` exactly as printed by
+        `git worktree list --porcelain`: `opencode session list --format json --max-count 1000 | node -e 'for (const s of JSON.parse(require("fs").readFileSync(0, "utf8"))) if (s.directory === process.argv[1]) console.log(s.id)' "<dir>"`.
+        A non-zero exit code is a failing step; an empty output is not: tell the human (wrong
+        path?) and go on;
+     2. `git worktree remove "<dir>"`;
+     3. `opencode session delete <id>` for each noted session (it also deletes its sub-sessions):
+        otherwise opencode keeps sessions whose directory is gone, and fails when it opens them.
+        Right after the removal: once the worktree is gone, the task is no longer an own task and
+        no later cycle would retry. If it fails, give the human the IDs left;
+     4. `git branch -D <branch>`, then `rm "<log>"`;
    - closed without a merge, issue not blocked: **blocked**;
    - no PR, issue not blocked: the session ended while nobody listened, or never started. Handle
      the end of its log as a **Task session finished** event.
