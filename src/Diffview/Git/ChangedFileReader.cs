@@ -17,6 +17,9 @@ internal static class ChangedFileReader
     {
         // -z: paths are printed as is (spaces, accents, quotes), NUL-separated. --no-relative: paths stay
         // relative to the repository root even if diff.relative is set and diffview runs from a subfolder.
+        // Known limit (#117): Git reads the binary attribute from the working tree's .gitattributes, so
+        // the reviewed branch can mark text files binary and count 0 lines for them.
+        // A submodule counts its two "Subproject commit" lines, as numstat prints them.
         var records = git.RunNullSeparated(
             "diff", "--raw", "--numstat", "-z", "-M", "--no-abbrev", "--no-relative", "--no-color",
             range.MergeBase, range.BranchSha);

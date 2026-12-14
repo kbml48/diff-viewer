@@ -94,13 +94,14 @@ internal sealed class GitRunner(
                 // checked below, tell why.
             }
         }
-        var standardOutput = standardOutputTask.Result;
+        // GetResult, not Result: a read failure keeps its own message instead of an AggregateException.
+        var standardOutput = standardOutputTask.GetAwaiter().GetResult();
         process.WaitForExit();
 
         if (process.ExitCode != 0)
         {
             var command = string.Join(' ', ["git", subcommand, .. arguments]);
-            throw new GitCommandException(command, process.ExitCode, standardError.Result);
+            throw new GitCommandException(command, process.ExitCode, standardError.GetAwaiter().GetResult());
         }
         return standardOutput;
     }
