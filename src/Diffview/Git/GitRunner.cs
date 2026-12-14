@@ -39,16 +39,26 @@ internal sealed class GitRunner(
     public string WorkingDirectory { get; } = workingDirectory;
 
     // Runs `git <subcommand> <arguments>` and returns its standard output, decoded as UTF-8.
-    public string Run(string subcommand, params string[] arguments)
+    public string Run(string subcommand, params string[] arguments) => Execute(input: null, subcommand, arguments);
+
+    // Same as Run, with `input` written to the standard input of Git (encoded as UTF-8), for the
+    // batch commands that read their requests there (cat-file --batch-check).
+    public string RunWithInput(string input, string subcommand, params string[] arguments) =>
+        Execute(input, subcommand, arguments);
+
+    private string Execute(string? input, string subcommand, string[] arguments)
     {
+        var utf8 = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
         var startInfo = new ProcessStartInfo(gitExecutable)
         {
             WorkingDirectory = WorkingDirectory,
             UseShellExecute = false,
+            RedirectStandardInput = input is not null,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            StandardOutputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
-            StandardErrorEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            StandardInputEncoding = input is null ? null : utf8,
+            StandardOutputEncoding = utf8,
+            StandardErrorEncoding = utf8,
         };
         // ArgumentList, not Arguments: each argument reaches Git as is, without any quoting to get wrong.
         foreach (var argument in BuildArguments(subcommand, arguments))
@@ -67,15 +77,31 @@ internal sealed class GitRunner(
         }
 
         using var process = StartProcess(startInfo);
-        // Both streams are read concurrently: a full stderr pipe would otherwise block Git forever.
+        // The streams are read concurrently with the input being written: a full stdout or stderr pipe
+        // would otherwise block Git, and so this write, forever.
         var standardError = process.StandardError.ReadToEndAsync();
-        var standardOutput = process.StandardOutput.ReadToEnd();
+        var standardOutputTask = process.StandardOutput.ReadToEndAsync();
+        if (input is not null)
+        {
+            try
+            {
+                process.StandardInput.Write(input);
+                process.StandardInput.Close();
+            }
+            catch (IOException)
+            {
+                // Git exited before reading all its input (broken pipe): its exit code and stderr,
+                // checked below, tell why.
+            }
+        }
+        // GetResult, not Result: a read failure keeps its own message instead of an AggregateException.
+        var standardOutput = standardOutputTask.GetAwaiter().GetResult();
         process.WaitForExit();
 
         if (process.ExitCode != 0)
         {
             var command = string.Join(' ', ["git", subcommand, .. arguments]);
-            throw new GitCommandException(command, process.ExitCode, standardError.Result);
+            throw new GitCommandException(command, process.ExitCode, standardError.GetAwaiter().GetResult());
         }
         return standardOutput;
     }
