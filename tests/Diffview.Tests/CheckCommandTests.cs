@@ -104,7 +104,8 @@ public class CheckCommandTests
         repo.Commit("Add a file", "Commit of main.");
         repo.CreateBranch("feature");
         repo.WriteFile(".diffview.yml", "version: 1\n");
-        repo.Commit("chore: add the configuration", "Commit of the branch.");
+        // The body cites the file, as the flagged-files-cited analysis requires.
+        repo.Commit("chore: add the configuration", "Adds .diffview.yml.");
 
         var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
 
@@ -113,6 +114,22 @@ public class CheckCommandTests
             "STRONG WARNING [flagged-files] .diffview.yml: Control file (diffview configuration).\n",
             output.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealProcessFailsOnAnUncitedFlaggedFile()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile("a.txt", "a\n");
+        repo.Commit("Add a file", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("Dockerfile", "FROM scratch\n");
+        repo.Commit("build: add the container image", "Commit of the branch.");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.CheckFailed, exitCode);
+        Assert.Contains("FAILURE [flagged-files-cited] Dockerfile: Flagged file not cited", output, StringComparison.Ordinal);
     }
 
     [Fact]
