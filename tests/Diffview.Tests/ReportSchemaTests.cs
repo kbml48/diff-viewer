@@ -24,7 +24,7 @@ public class ReportSchemaTests
     }
 
     [Fact]
-    public void ReportSchemaIsAValidDraft202012JsonSchema()
+    public void ReportSchemaIsJsonDeclaringDraft202012()
     {
         var (_, output, _) = RunReportSchema();
 
