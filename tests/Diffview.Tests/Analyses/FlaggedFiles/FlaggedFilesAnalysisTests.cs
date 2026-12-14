@@ -99,6 +99,13 @@ public sealed class FlaggedFilesAnalysisTests
     }
 
     [Fact]
+    public void ASubmoduleIsADependency()
+    {
+        Assert.Equal((FlagKind.CriticalPoint, "dependencies"), Classify(File("vendor/lib", size: null)));
+        Assert.Null(Classify(File("vendor/lib", size: null, status: ChangeStatus.Deleted)));
+    }
+
+    [Fact]
     public void ADeletedFileIsFlaggedByItsPathOnly()
     {
         Assert.Equal((FlagKind.Control, "secrets"), Classify(File(".env", size: null, status: ChangeStatus.Deleted)));

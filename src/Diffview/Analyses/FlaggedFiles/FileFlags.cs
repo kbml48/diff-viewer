@@ -70,12 +70,15 @@ internal static class FileFlags
     // and a rename is classified by both its old and its new path (moving `.env` to `notes.txt` is still flagged);
     // the new path wins between two categories of the same kind. Binary and large files are critical points
     // of their own, judged on the new content: a deleted binary is not flagged (Git still reports it as binary).
+    // A submodule (no blob size although not deleted) is a dependency: moving it pulls in other code.
     public static FileFlag? Classify(ChangedFile file)
     {
         string[] paths = file.OldPath is null ? [file.Path] : [file.Path, file.OldPath];
         var byPath = paths.Select(Classify).OfType<FileFlag>().ToList();
         return byPath.FirstOrDefault(flag => flag.Kind == FlagKind.Control)
             ?? byPath.FirstOrDefault()
+            ?? (file.NewBlobSize is null && file.Status != ChangeStatus.Deleted
+                ? new FileFlag(FlagKind.CriticalPoint, Dependencies) : null)
             ?? (file.IsBinary && file.Status != ChangeStatus.Deleted ? new FileFlag(FlagKind.CriticalPoint, "binary") : null)
             ?? (file.NewBlobSize > LargeFileThreshold ? new FileFlag(FlagKind.CriticalPoint, "large file") : null);
     }
