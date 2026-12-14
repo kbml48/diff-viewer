@@ -33,6 +33,17 @@ public sealed class GitRunnerTests : IDisposable
     }
 
     [Fact]
+    public void RunWithInputWritesTheInputToTheStandardInputOfGit()
+    {
+        _repo.WriteFile("café.txt", "1");
+        _repo.Commit("Add a file", "Its path is read back from stdin.");
+
+        var output = _repo.Git.RunWithInput("HEAD:café.txt\n", "cat-file", "--batch-check=%(objecttype) %(objectsize)");
+
+        Assert.Equal("blob 1\n", output);
+    }
+
+    [Fact]
     public void RunNullSeparatedSplitsTheRecordsOfAZCommand()
     {
         _repo.WriteFile("one.txt", "1");
