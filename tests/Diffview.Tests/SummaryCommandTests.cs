@@ -127,6 +127,8 @@ public class SummaryCommandTests
         Assert.Equal("added", file.GetProperty("status").GetString());
         var volume = root.GetProperty("analyses").EnumerateArray().Single(analysis => analysis.GetProperty("id").GetString() == "volume");
         Assert.Equal(1, volume.GetProperty("details").GetProperty("volume").GetInt32());
+        // Read by humans too: no \u003C escape for the "<=" of the volume message.
+        Assert.Contains("(<= 200)", output, StringComparison.Ordinal);
     }
 
     [Fact]
