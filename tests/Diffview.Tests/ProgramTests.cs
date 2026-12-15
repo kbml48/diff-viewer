@@ -34,8 +34,6 @@ public class ProgramTests
     [InlineData]
     [InlineData("feature/x")]
     [InlineData("feature/x", "--base", "main", "--port", "8080", "--no-open")]
-    [InlineData("report", "--template")]
-    [InlineData("report", "--template", "feature/x", "--base", "main")]
     public void RecognizedCommandsAreNotImplementedYet(params string[] args)
     {
         var (exitCode, output, error) = Run(args);
