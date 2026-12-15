@@ -46,9 +46,10 @@ public sealed class LocalServerTests : IAsyncLifetime
         return await _client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
+    // Url is the address Kestrel reports as bound, not a constant.
     [Fact]
     public void ListensOnTheLoopbackAddressOnly() =>
-        Assert.Equal("127.0.0.1", _server.Url.Host);
+        Assert.Equal(IPAddress.Loopback, IPAddress.Parse(_server.Url.Host));
 
     [Fact]
     public async Task SummaryIsTheJsonOfSummaryJson()

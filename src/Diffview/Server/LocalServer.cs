@@ -26,7 +26,8 @@ internal sealed class LocalServer : IAsyncDisposable
         Url = url;
     }
 
-    // The address printed and opened, e.g. http://127.0.0.1:4280/.
+    // The address printed and opened, e.g. http://127.0.0.1:4280/: the one Kestrel reports as bound, so
+    // that a test of the binding checks the real address.
     public Uri Url { get; }
 
     // Port 0 picks a free port (tests). A port already in use throws an IOException from Kestrel.
@@ -55,8 +56,7 @@ internal sealed class LocalServer : IAsyncDisposable
         }
 
         var address = app.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.Single();
-        var actualPort = new Uri(address).Port;
-        return new LocalServer(app, new Uri($"http://127.0.0.1:{actualPort}/"));
+        return new LocalServer(app, new Uri(new Uri(address), "/"));
     }
 
     // Completes when the host stops: Ctrl+C or SIGTERM (console lifetime).

@@ -27,6 +27,8 @@ public class ProgramTests
 
         Assert.Equal(ExitCodes.Success, exitCode);
         Assert.Contains("A subcommand name is always read as the command, never as a branch", output, StringComparison.Ordinal);
+        // The fixed default port is documented, for SSH tunnels.
+        Assert.Contains("[default: 4280]", output, StringComparison.Ordinal);
         Assert.Empty(error);
     }
 

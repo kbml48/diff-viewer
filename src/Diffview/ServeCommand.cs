@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using Diffview.Model;
 using Diffview.Output;
 using Diffview.Server;
@@ -20,9 +21,10 @@ internal static class ServeCommand
         {
             server = LocalServer.StartAsync(port, summary).GetAwaiter().GetResult();
         }
-        catch (IOException exception)
+        catch (Exception exception) when (exception is IOException or SocketException)
         {
-            // Kestrel reports a port in use (or refused by the system) as an IOException.
+            // Kestrel reports a port in use as an IOException; other bind failures (e.g. a port the system
+            // refuses) surface as a SocketException.
             error.WriteLine($"error: cannot listen on 127.0.0.1:{port}: {exception.Message} Choose another port with --port.");
             return ExitCodes.UsageError;
         }
