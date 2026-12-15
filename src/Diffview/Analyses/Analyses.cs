@@ -14,5 +14,6 @@ internal static class Registry
         new Volume.VolumeAnalysis(),
         new Split.SplitAnalysis(),
         new Config.ConfigAnalysis(),
+        new Contract.ContractAnalysis(),
     ];
 }

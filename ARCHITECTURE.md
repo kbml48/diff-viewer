@@ -217,4 +217,7 @@ table: they get a row of their own in the review map, out of the volume.
   be registered in one shared context, a second place where analysis PRs meet. Revisit with Native AOT.
 - **An invalid configuration requires all six steps** rather than none: a broken `.diffview.yml` must not
   let a report with missing steps pass (fail closed).
+- **LateApexEarlySpeed.Json.Schema validates the report** (T14): BSD-3-Clause, built on `System.Text.Json`,
+  draft 2020-12 (`minContains`/`maxContains`). Rejected: JsonSchema.Net (OSMF EULA, a fee for commercial
+  users), Corvus.Json.Validator (pulls Roslyn into the binary), NJsonSchema (no draft 2020-12).
 - **Analysis bugs propagate** rather than becoming a `Failure`: a tool error must not read as a branch problem.

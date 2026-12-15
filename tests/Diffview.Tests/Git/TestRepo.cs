@@ -60,6 +60,19 @@ internal sealed class TestRepo : IDisposable
         return Git.Run("rev-parse", "HEAD").Trim();
     }
 
+    // Writes a valid execution report for `sha` listing all six contract steps, in the Git common directory
+    // shared by the worktrees; `steps` replaces that list (JSON objects, e.g. """{ "name": "test", "status": "ok" }""").
+    public void WriteExecutionReport(string sha, params string[] steps)
+    {
+        string[] allSteps = ["format", "build", "static-analysis", "test", "security-scan", "code-review"];
+        var stepsJson = steps.Length > 0 ? steps : allSteps.Select(name => $$"""{ "name": "{{name}}", "status": "ok" }""").ToArray();
+        var commonDir = Git.Run("rev-parse", "--path-format=absolute", "--git-common-dir").Trim();
+        Directory.CreateDirectory(Path.Combine(commonDir, "diffview"));
+        File.WriteAllText(
+            Path.Combine(commonDir, "diffview", $"{sha}.json"),
+            $$"""{ "diffview": 1, "sha": "{{sha}}", "base": "main", "agent": "test", "steps": [{{string.Join(", ", stepsJson)}}] }""");
+    }
+
     // Creates the branch from HEAD and checks it out.
     public void CreateBranch(string name) => Git.Run("switch", "--create", name);
 

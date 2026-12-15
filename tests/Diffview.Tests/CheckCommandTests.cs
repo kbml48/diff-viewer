@@ -83,7 +83,7 @@ public class CheckCommandTests
         repo.Commit("Add a file", "Commit of main.");
         repo.CreateBranch("feature");
         repo.WriteFile("b.txt", "b\n");
-        repo.Commit("feat: add another file", "Commit of the branch.");
+        repo.WriteExecutionReport(repo.Commit("feat: add another file", "Commit of the branch."));
 
         var (exitCode, output, error) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
 
@@ -106,7 +106,7 @@ public class CheckCommandTests
         repo.CreateBranch("feature");
         repo.WriteFile(".diffview.yml", ValidConfig.Replace("build: b", "build: b2", StringComparison.Ordinal));
         // The body cites the file, as the flagged-files-cited analysis requires.
-        repo.Commit("chore: change the build command", "Changes .diffview.yml.");
+        repo.WriteExecutionReport(repo.Commit("chore: change the build command", "Changes .diffview.yml."));
 
         var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
 
@@ -115,6 +115,22 @@ public class CheckCommandTests
             "STRONG WARNING [flagged-files] .diffview.yml: Control file (diffview configuration).\n",
             output.ReplaceLineEndings("\n"),
             StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RealProcessFailsWithoutAnExecutionReport()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile(".diffview.yml", ValidConfig);
+        repo.Commit("Add the configuration", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("b.txt", "b\n");
+        var tip = repo.Commit("feat: add another file", "Commit of the branch.");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.CheckFailed, exitCode);
+        Assert.Contains($"FAILURE [contract] contract not met: no execution report for the tip {tip}", output, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -211,7 +227,7 @@ public class CheckCommandTests
         repo.Commit("Add a file", "Commit of main.");
         repo.CreateBranch("feature");
         repo.WriteFile("b.txt", "b\n");
-        repo.Commit("feat: add another file", "Commit of the branch.");
+        repo.WriteExecutionReport(repo.Commit("feat: add another file", "Commit of the branch."));
         repo.Git.Run("switch", "main");
         repo.Git.Run("branch", "other");
 
