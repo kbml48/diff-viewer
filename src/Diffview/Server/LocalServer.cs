@@ -1,0 +1,84 @@
+using System.Net;
+using System.Text.Json;
+using Diffview.Output;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Hosting.Server.Features;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+namespace Diffview.Server;
+
+// The local view server (SPEC-V1.md, "Réseau"; ARCHITECTURE.md, invariant 7). It listens on 127.0.0.1 only:
+// remote use goes through an SSH tunnel. Built from an empty builder so that nothing of the working
+// directory or the environment (appsettings.json, ASPNETCORE_* variables) can add an endpoint or change
+// the binding: the reviewed repository is untrusted.
+internal sealed class LocalServer : IAsyncDisposable
+{
+    private readonly WebApplication _app;
+
+    private LocalServer(WebApplication app, Uri url)
+    {
+        _app = app;
+        Url = url;
+    }
+
+    // The address printed and opened, e.g. http://127.0.0.1:4280/.
+    public Uri Url { get; }
+
+    // Port 0 picks a free port (tests). A port already in use throws an IOException from Kestrel.
+    public static async Task<LocalServer> StartAsync(int port, SummaryDto summary)
+    {
+        var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
+        builder.WebHost.UseKestrelCore().ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, port));
+        builder.Services.AddRoutingCore();
+        // The empty builder has no host lifetime: this one stops the server on Ctrl+C and SIGTERM.
+        builder.Host.UseConsoleLifetime(options => options.SuppressStatusMessages = true);
+
+        var app = builder.Build();
+        app.Use(RejectForeignHosts);
+        // Serialized once: the review is built once per command (ARCHITECTURE.md, "Components and data flow").
+        var summaryJson = JsonSerializer.Serialize(summary, JsonOutput.Options);
+        app.MapGet("/api/summary", () => Results.Text(summaryJson, "application/json"));
+
+        try
+        {
+            await app.StartAsync().ConfigureAwait(false);
+        }
+        catch
+        {
+            await app.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+
+        var address = app.Services.GetRequiredService<IServer>().Features.GetRequiredFeature<IServerAddressesFeature>().Addresses.Single();
+        var actualPort = new Uri(address).Port;
+        return new LocalServer(app, new Uri($"http://127.0.0.1:{actualPort}/"));
+    }
+
+    // Completes when the host stops: Ctrl+C or SIGTERM (console lifetime).
+    public Task WaitForShutdownAsync() => _app.WaitForShutdownAsync();
+
+    public ValueTask DisposeAsync() => _app.DisposeAsync();
+
+    // DNS rebinding protection: a page of another site whose name resolves to 127.0.0.1 sends its own
+    // name in the Host header. Only the two names of this server, with its port, are accepted.
+    private static Task RejectForeignHosts(HttpContext context, RequestDelegate next)
+    {
+        var port = context.Connection.LocalPort;
+        var host = context.Request.Host.Value ?? string.Empty;
+        if (string.Equals(host, $"127.0.0.1:{port}", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(host, $"localhost:{port}", StringComparison.OrdinalIgnoreCase))
+        {
+            return next(context);
+        }
+
+        return Results.Problem(
+            statusCode: StatusCodes.Status400BadRequest,
+            title: "Host not allowed",
+            detail: $"Open the view at http://127.0.0.1:{port}/ or http://localhost:{port}/.").ExecuteAsync(context);
+    }
+}

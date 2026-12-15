@@ -21,12 +21,11 @@ public sealed class InvariantTests
 
     private const string AnyAnalysis = @"Diffview\.Analyses\..+";
 
-    // The whole Diffview.Server namespace is allowed because the browser-opening class does not exist
-    // yet: the pull request that creates it (T20) narrows this exception to that class.
     [Fact]
     public void Invariant1OnlyGitStartsProcessesExceptTheBrowserOpeningInServer()
     {
-        var rule = Types().That().DoNotResideInNamespaceMatching($"^({AndBelow("Diffview.Git")}|{AndBelow("Diffview.Server")})$")
+        var rule = Types().That().DoNotResideInNamespaceMatching($"^{AndBelow("Diffview.Git")}$")
+            .And().DoNotHaveFullName("Diffview.Server.BrowserOpener")
             .Should().NotDependOnAnyTypesThat().HaveFullName("System.Diagnostics.Process")
             .AndShould().NotDependOnAnyTypesThat().HaveFullName("System.Diagnostics.ProcessStartInfo");
 
