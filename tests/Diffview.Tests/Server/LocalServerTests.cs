@@ -15,6 +15,8 @@ public sealed class LocalServerTests : IAsyncLifetime
     private readonly HttpClient _client = new();
     private SummaryDto _summary = null!;
     private LocalServer _server = null!;
+    private string _firstBranchSha = null!;
+    private string _secondBranchSha = null!;
 
     public async ValueTask InitializeAsync()
     {
@@ -22,10 +24,13 @@ public sealed class LocalServerTests : IAsyncLifetime
         _repo.Commit("Add a first file", "Commit of main.");
         _repo.CreateBranch("feature");
         _repo.WriteFile("b.txt", "b\n");
-        _repo.Commit("Add a second file", "Commit of the branch.");
+        _firstBranchSha = _repo.Commit("Add a second file", "Commit of the branch.");
+        _repo.WriteFile("b.txt", "b\nc\n");
+        _repo.WriteFile("c.txt", "c\n");
+        _secondBranchSha = _repo.Commit("Extend the second file", "Second commit of the branch.\n\nRisk: b.txt grows\nRisk: c.txt is new");
         var review = Review.Load(_repo.Git, branch: null, baseRef: "main");
         _summary = SummaryDto.From(review, AnalysisRunner.RunAll(review, Registry.All));
-        _server = await LocalServer.StartAsync(0, _summary);
+        _server = await LocalServer.StartAsync(0, _summary, [.. review.Commits.Select(CommitDto.From)]);
     }
 
     public async ValueTask DisposeAsync()
@@ -61,6 +66,36 @@ public sealed class LocalServerTests : IAsyncLifetime
         Assert.Equal(
             JsonSerializer.Serialize(_summary, JsonOutput.Options),
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
+    // The commits of the branch only (not the one of main), oldest first, with the JSON names of CommitDto.
+    [Fact]
+    public async Task CommitsAreTheCommitsOfTheBranchOldestFirst()
+    {
+        using var response = await GetAsync("/api/commits");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var commits = json.RootElement.EnumerateArray().ToList();
+        Assert.Equal(2, commits.Count);
+
+        Assert.Equal(_firstBranchSha, commits[0].GetProperty("sha").GetString());
+        Assert.Equal("Add a second file", commits[0].GetProperty("title").GetString());
+        Assert.Equal("Commit of the branch.", commits[0].GetProperty("body").GetString());
+        Assert.Empty(commits[0].GetProperty("trailers").EnumerateArray());
+        var firstFile = Assert.Single(commits[0].GetProperty("files").EnumerateArray());
+        Assert.Equal(("b.txt", 1, 0), (firstFile.GetProperty("path").GetString(), firstFile.GetProperty("additions").GetInt32(), firstFile.GetProperty("deletions").GetInt32()));
+
+        Assert.Equal(_secondBranchSha, commits[1].GetProperty("sha").GetString());
+        Assert.Equal("Extend the second file", commits[1].GetProperty("title").GetString());
+        Assert.Equal("Second commit of the branch.", commits[1].GetProperty("body").GetString());
+        Assert.Equal(
+            [("Risk", "b.txt grows"), ("Risk", "c.txt is new")],
+            commits[1].GetProperty("trailers").EnumerateArray().Select(trailer => (trailer.GetProperty("key").GetString(), trailer.GetProperty("value").GetString())));
+        Assert.Equal(
+            ["b.txt", "c.txt"],
+            commits[1].GetProperty("files").EnumerateArray().Select(file => file.GetProperty("path").GetString()));
     }
 
     [Theory]

@@ -31,7 +31,8 @@ internal sealed class LocalServer : IAsyncDisposable
     public Uri Url { get; }
 
     // Port 0 picks a free port (tests). A port already in use throws an IOException from Kestrel.
-    public static async Task<LocalServer> StartAsync(int port, SummaryDto summary)
+    // commits: the commits of the range, oldest first (Review.Commits).
+    public static async Task<LocalServer> StartAsync(int port, SummaryDto summary, IReadOnlyList<CommitDto> commits)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
         builder.WebHost.UseKestrelCore().ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, port));
@@ -44,6 +45,8 @@ internal sealed class LocalServer : IAsyncDisposable
         // Serialized once: the review is built once per command (ARCHITECTURE.md, "Components and data flow").
         var summaryJson = JsonSerializer.Serialize(summary, JsonOutput.Options);
         app.MapGet("/api/summary", () => Results.Text(summaryJson, "application/json"));
+        var commitsJson = JsonSerializer.Serialize(commits, JsonOutput.Options);
+        app.MapGet("/api/commits", () => Results.Text(commitsJson, "application/json"));
 
         try
         {
