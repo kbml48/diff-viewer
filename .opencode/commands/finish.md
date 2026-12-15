@@ -22,24 +22,29 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
    `Risk:` trailers) and go back to step 2. If three consecutive runs fail on the same step with
    the same error, stop and explain the blocker: do not write a report.
 4. Mutation, once per task: after the first passing run of step 2, and only if no pull request
-   exists for the branch yet (`gh pr view` fails; a session relaunched after the PR was opened skips
-   this step). It is not a contract step: it never goes in the report and is not run again after
-   later commits. `<dir>` = `$(git rev-parse --git-common-dir)/diffview` (one file per issue:
-   worktrees share it). Skip this step when `<dir>/mutation-<number>.md` exists: it holds the result
-   of the run already done for this task, even after your context was compacted or the session
-   restarted. Otherwise run `git fetch origin main`, then `scripts/mutation` as is (default base
-   `origin/main`): never choose the files or the tests it measures. Note its duration, send its
-   stdout to `<dir>/mutation-<number>.md` and its stderr (Stryker logs) to
-   `<dir>/mutation-<number>.log`, and read only the Markdown of the `.md` file.
+   exists for the branch yet (skip this step when `gh pr view` shows one: the session was relaunched
+   after the PR was opened; if it fails for another reason than "no pull requests found", such as
+   network or authentication, stop and explain it). It is not a contract step: it never goes in the
+   report and is not run again after later commits. `<dir>` = `$(git rev-parse --git-common-dir)/diffview`
+   (worktrees share it), `<result>` = `<dir>/mutation-<number>.md` and `<start>` = the oldest
+   commit of the branch, `git rev-list --reverse --first-parent origin/main..HEAD | head -1` (it
+   does not change when `origin/main` is merged in). Skip this step when the first line of `<result>`
+   is `Branch start: <start>`: it holds the run already done for this branch, even after your
+   context was compacted or the session restarted. Otherwise (no file, or one left by an earlier
+   branch of the issue), write that line to `<result>`, overwriting it, run `git fetch origin main`,
+   then `scripts/mutation` as is (default base `origin/main`): never choose the files or the tests
+   it measures. Append its stdout to `<result>`, send its stderr (Stryker logs) to
+   `<dir>/mutation-<number>.log`, read only the Markdown in `<result>` and append the duration.
    - Exit code 0: delete the log. For each `Survived` or `NoCoverage` mutant, either add a test and
      check that it fails with that mutation applied by hand (revert it afterwards), or accept the
-     mutant with a reason (change not observable, equivalent expression…). Put every added test in
-     a single commit, then go back to step 2 (and on to step 5, not here). Without any added test,
-     go on to step 5.
+     mutant with a reason (change not observable, equivalent expression…); append each decision to
+     `<result>` as you take it. Put every added test in a single commit, then go back to step 2 (and
+     on to step 5, not here). Without any added test, go on to step 5.
    - Non-zero exit code (Stryker could not run): the task is not blocked. Read only the end of the
-     log for the cause, write it at the end of the `.md` file, delete the log and go on to step 5.
+     log for the cause, append it to `<result>`, delete the log and go on to step 5.
 
-   Delete `<dir>/mutation-<number>.md` once the PR is opened (step 7), or when you stop on a blocker.
+   Delete `<result>` once the PR is opened (step 7). Keep it when you stop on a blocker, including
+   a failed push or `gh pr create`: the session that resumes the branch reuses it.
 5. Review. Launch the `reviewer` subagent with only this message: `Base branch: main`.
    Never add context about the task. If the verdict is `ko`, or if you choose to fix `minor`
    findings, fix all the findings you address, from that review, in a single commit, then go back
@@ -78,7 +83,7 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
      - "Review map and volume" contains the rest of that output (the table by category, the volume
        and the unclassified files);
      - "Verification" gives the result of each step, the review verdict and the findings left
-       as is, the mutation result of step 4, from `mutation-<number>.md` (score, duration, mutants
+       as is, the mutation result of step 4, from its `<result>` file (score, duration, mutants
        killed by the added tests, mutants accepted with their reason; or the script's message when
        it had nothing to mutate or no mutant could be tested, or the cause of the Stryker failure),
        the output of `scripts/diffview check` in a code block, and ends with the report path,
