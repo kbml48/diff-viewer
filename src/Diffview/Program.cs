@@ -74,14 +74,18 @@ internal static class Program
         root.Options.Add(noOpen);
         var (rootBranch, rootBase) = AddRangeSymbols(root);
         SetVersionAction(root);
-        root.SetAction(parseResult => ServeCommand.Run(
-            Review.Load(
-                new GitRunner(Directory.GetCurrentDirectory()), parseResult.GetValue(rootBranch), parseResult.GetValue(rootBase)),
-            Registry.All,
-            parseResult.GetValue(port) ?? ServeCommand.DefaultPort,
-            open: !parseResult.GetValue(noOpen),
-            parseResult.InvocationConfiguration.Output,
-            parseResult.InvocationConfiguration.Error));
+        root.SetAction(parseResult =>
+        {
+            var git = new GitRunner(Directory.GetCurrentDirectory());
+            return ServeCommand.Run(
+                git,
+                Review.Load(git, parseResult.GetValue(rootBranch), parseResult.GetValue(rootBase)),
+                Registry.All,
+                parseResult.GetValue(port) ?? ServeCommand.DefaultPort,
+                open: !parseResult.GetValue(noOpen),
+                parseResult.InvocationConfiguration.Output,
+                parseResult.InvocationConfiguration.Error);
+        });
 
         var json = new Option<bool>("--json") { Description = "Print the summary as JSON." };
         var summary = new Command("summary", "Print a summary of the branch, without starting the server.") { json };
