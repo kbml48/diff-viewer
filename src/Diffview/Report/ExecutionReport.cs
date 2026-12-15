@@ -5,14 +5,15 @@ using LateApexEarlySpeed.Json.Schema;
 namespace Diffview.Report;
 
 // The agent's declaration that every contract step passed on `Sha` (SPEC-V1.md, "Rapport d'exécution").
-internal sealed record ExecutionReport(int Diffview, string Sha, string Base, string Agent, IReadOnlyList<ReportStep> Steps)
+internal sealed record ExecutionReport(decimal Diffview, string Sha, string Base, string Agent, IReadOnlyList<ReportStep> Steps)
 {
     // Relative to the Git common directory, so that every worktree of a clone reads the same reports.
     public static string RelativePath(string sha) => $"diffview/{sha}.json";
 }
 
-// Command, DurationMs, Log and Summary are informative: shown as is, never analysed. DurationMs is a decimal
-// because the schema's "integer" also accepts 3.0 or 1e3, which a long cannot read.
+// Command, DurationMs, Log and Summary are informative: shown as is, never analysed. Numbers are decimals, here and
+// for ExecutionReport.Diffview, because the schema compares numbers by value: it accepts 1.0 or 3.0, which an int
+// or a long cannot read.
 internal sealed record ReportStep(string Name, string Status, string? Command, decimal? DurationMs, string? Log, string? Summary);
 
 // Both are null when there is no report; Error is set when the file exists but is invalid; Report is set when it is valid.
@@ -61,8 +62,8 @@ internal static class ExecutionReportReader
             }
             catch (JsonException exception)
             {
-                // Defensive: the validator rejects integers beyond 64 bits today, but a schema-valid value out of reach of the
-                // record (e.g. a durationMs above decimal.MaxValue) must not read as invalid JSON or escape as an exception.
+                // Defensive: the validator rejects integers beyond 64 bits today, but a schema-valid value out of reach of
+                // the record must not read as invalid JSON or escape as an exception.
                 return Invalid($"holds a value diffview cannot read: {Cut(exception.Message)}");
             }
         }

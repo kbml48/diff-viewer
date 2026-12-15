@@ -29,8 +29,9 @@ public class ContractAnalysisTests
     {
         using var repo = new TestRepo();
         var tip = Branch(repo);
+        // test is skipped by the base: listing it in the report does not make it ok.
         repo.WriteExecutionReport(tip, Step("code-review", """, "summary": "no finding" """), Step("format", """, "durationMs": 3.0, "command": "f" """),
-            Step("build"), Step("static-analysis"), Step("security-scan"));
+            Step("build"), Step("static-analysis"), Step("test"), Step("security-scan"));
 
         var result = Run(repo);
 
@@ -152,5 +153,14 @@ public class ContractAnalysisTests
 
         Assert.Null(read.Error);
         Assert.Equal(6, read.Report?.Steps.Count);
+    }
+
+    [Fact]
+    public void AVersionWrittenAsADecimalIsValidAsTheSchemaComparesNumbersByValue()
+    {
+        var read = ExecutionReportReader.Parse(
+            $$"""{ "diffview": 1.0, "sha": "{{new string('3', 40)}}", "base": "main", "agent": "a", "steps": [{ "name": "code-review", "status": "ok" }] }""");
+
+        Assert.Null(read.Error);
     }
 }

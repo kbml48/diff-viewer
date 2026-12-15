@@ -63,7 +63,7 @@ internal sealed class ContractAnalysis : IAnalysis
 // contract step in the contract order.
 internal sealed record ContractDetails(bool ReportPresent, string? Agent, IReadOnlyList<ContractStep> Steps);
 
-// Exactly one of SkipReason (Skip) and the informative fields of the report (Ok) may be set.
+// SkipReason is set only for Skip; the informative fields of the report only for Ok, when the report has them.
 internal sealed record ContractStep(
     string Name,
     ContractStepStatus Status,
