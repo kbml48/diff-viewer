@@ -15,7 +15,8 @@ internal static class ReportTemplate
     public static string PathFor(ReviewRange range) =>
         Path.Combine(range.GitCommonDir, "diffview", $"{range.BranchSha}.json");
 
-    // One step per required step of the base configuration, in the contract order, code-review last.
+    // The whole skeleton; its steps are the required steps of the base configuration, in the contract order,
+    // code-review last.
     public static void Write(ReviewRange range, DiffviewConfig config, TextWriter output)
     {
         using var buffer = new MemoryStream();

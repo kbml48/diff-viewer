@@ -110,7 +110,7 @@ internal static class Program
         });
         report.SetAction(parseResult =>
         {
-            if (!parseResult.GetValue(schema))
+            if (parseResult.GetValue(template))
             {
                 return ReportTemplateCommand.Run(
                     new GitRunner(Directory.GetCurrentDirectory()),

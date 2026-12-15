@@ -54,11 +54,11 @@ public class ReportTemplateCommandTests
     public void UsesTheGivenBranchAndBaseAndReadsTheConfigurationAtTheBase()
     {
         using var repo = new TestRepo();
-        var sha = CreateBranch(repo, ConfigWithASkip);
+        CreateBranch(repo, ConfigWithASkip);
         repo.Git.Run("branch", "release", "main");
-        // A configuration changed on the branch must not change the required steps.
+        // The reviewed tip no longer skips security-scan: the template must still follow the base.
         repo.WriteFile(".diffview.yml", ConfigWithASkip.Replace("security-scan:\n    skip: no network", "security-scan: c", StringComparison.Ordinal));
-        repo.Commit("chore: run the security scan", "Changes .diffview.yml.");
+        var sha = repo.Commit("chore: run the security scan", "Changes .diffview.yml.");
         repo.Git.Run("switch", "main");
 
         var (exitCode, output, _) = RunDiffview(

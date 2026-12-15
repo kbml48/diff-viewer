@@ -84,9 +84,10 @@ environment error.
 - **Invalid arguments → exit code `2`**: reported by the parser before any command runs, not as exceptions.
 - **Exception → exit code `2`**: anything that prevents building the `Review` or running the command:
   not a repository, Git missing or failing (`GitNotFoundException`,
-  `GitCommandException`), unresolvable range (`ReviewRangeException`), port in use, invalid base
-  configuration for `report --template`. `Program.Run` catches what a command did not, prints
-  `error: <message>` on stderr and returns `2`.
+  `GitCommandException`), unresolvable range (`ReviewRangeException`), port in use. `Program.Run`
+  catches what a command did not, prints `error: <message>` on stderr and returns `2`.
+- **Invalid base configuration for `report --template` → exit code `2`**, without an exception: the command
+  prints every problem (`error: .diffview.yml: <problem>`) so that they are fixed at once.
 - **Finding**: anything about the reviewed branch, including a missing or invalid `.diffview.yml` at the
   base and a missing, stale or invalid execution report. Analyses do not throw for such content.
 - An unexpected exception inside an analysis is a diffview bug: it propagates (exit code `2`), so a broken
