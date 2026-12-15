@@ -94,6 +94,9 @@ dotnet tool restore >&2
 rm -rf "$output/reports"
 # --break-at 0: the score never fails the run. The MTP runner of Stryker is in preview: it is the
 # only one that runs xunit v3 tests on Microsoft.Testing.Platform (global.json).
+# Stryker also reads tests/Diffview.Tests/stryker-config.json: coverage-analysis perTestInIsolation,
+# as perTest waits ~10 s on each test after the first one that starts the mutated diffview as a child
+# process (stryker-mutator/stryker-net#4056) and then runs every mutant against those tests.
 (cd "$test_project" && dotnet stryker --test-runner mtp --break-at 0 "${mutate[@]}" \
   --reporter Html --reporter Json --output "$output") >&2
 
