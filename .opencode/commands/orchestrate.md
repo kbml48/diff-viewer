@@ -56,7 +56,7 @@ non-zero on a failure, otherwise:
   own tasks. `session=<state>/<status>` is from `hc get <task>` (`none`: no terminal); `running`:
   `live` with a status `working`, `blocked` or `null` (the agent or the human is using it);
   `listened`: a `listen-<task>` process runs. For an own task: `pr=<state> <url>`, the most recent PR
-  of its branch; `watched`: a `watch-pr-<n>` process runs; `blocked`: among its orchestrator comments
+  of its branch; `watched`: a `watch-pr-<task>` process runs; `blocked`: among its orchestrator comments
   that start with `Orchestrateur : tâche bloquée` or `Orchestrateur : tâche démarrée`, the last one
   is a `tâche bloquée`; `relaunches`: the causes of its `Orchestrateur : relance` comments since the
   last `tâche démarrée`; `last-comment`: the first line of its last orchestrator comment.
@@ -171,12 +171,12 @@ or, for a PR event, if the task session is running: the human is using it.
   - No `RESULT:` line while the branch has an open PR of this repository (the human talked to the
     session after the PR): watch the PR.
   - Otherwise (wrong PR, no CI, `RESULT: blocked`, no `RESULT:` line): **blocked**.
-- **Watch** a PR with a background command (no `timeout`); the trailing `watch-pr-<n>` names the
-  process. It ends when the PR is no longer open, conflicts with `main` or has a failed check
-  (`CANCELLED` is left out: a newer run of the same workflow cancels the previous one):
-  `bash -c 'until gh pr view <url> --json state,mergeable,statusCheckRollup --jq '\''.state != "OPEN" or .mergeable == "CONFLICTING" or any(.statusCheckRollup[]; IN(.conclusion // .state; "FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"))'\'' | grep -qx true; do sleep 120; done; gh pr view <url> --json state,mergeable' watch-pr-<n>`.
+- **Watch** a PR with a background command (no `timeout`); the trailing `watch-pr-<task>` names the
+  process (`<task>`, not `<n>`: two clones on the same machine never take each other's watch). It
+  ends when the PR is no longer open, conflicts with `main` or has a failed check (`CANCELLED` is left out: a newer run of the same workflow cancels the previous one):
+  `bash -c 'until gh pr view <url> --json state,mergeable,statusCheckRollup --jq '\''.state != "OPEN" or .mergeable == "CONFLICTING" or any(.statusCheckRollup[]; IN(.conclusion // .state; "FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED", "STARTUP_FAILURE"))'\'' | grep -qx true; do sleep 120; done; gh pr view <url> --json state,mergeable' watch-pr-<task>`.
   For the PR of a blocked issue, only wait until it is no longer open:
-  `bash -c 'until gh pr view <url> --json state --jq '\''.state != "OPEN"'\'' | grep -qx true; do sleep 120; done; gh pr view <url> --json state' watch-pr-<n>`.
+  `bash -c 'until gh pr view <url> --json state --jq '\''.state != "OPEN"'\'' | grep -qx true; do sleep 120; done; gh pr view <url> --json state' watch-pr-<task>`.
 - **Watched PR merged or closed**: nothing more than the cycle.
 - **Watched PR conflicting or failing**, issue not blocked: post on the issue
   `Orchestrateur : relance de la session de tâche (<cause>).`, where `<cause>` is `conflit avec main`

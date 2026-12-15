@@ -107,7 +107,7 @@ for (const entry of [...issues.values()].sort((a, b) => a.n - b.n)) {
     else if (kind !== 'not_found') fail(`hc get ${task}: ${get.stderr.trim()}`);
   }
   const listened = run('pgrep', ['-af', `[l]isten-${task}$`], true).status === 0;
-  const watched = run('pgrep', ['-af', `[w]atch-pr-${entry.n}$`], true).status === 0;
+  const watched = run('pgrep', ['-af', `[w]atch-pr-${task}$`], true).status === 0;
   if (entry.openPr || running || listened) slots++;
   const out = [`issue #${entry.n} ${entry.own ? 'own' : 'not-own'} branch=${entry.branch ?? '-'} dir=${entry.dir ?? '-'}`,
     `  task=${task} session=${session} running=${running ? 'yes' : 'no'} listened=${listened ? 'yes' : 'no'}`];
