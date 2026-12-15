@@ -117,8 +117,9 @@ changes lies entirely within those lines: one of a whole statement or block that
 changed is left out (`Ignored`). `scripts/mutation --patterns [base]` prints the spans given to Stryker
 without running it.
 It takes minutes and is not a contract step: there is no threshold, and it only fails when Stryker
-cannot run. The `mutation` workflow runs it on every pull request (Linux, not a required check),
-writes the same output in the job summary and uploads the HTML report as the `mutation-report` artifact.
+cannot run. No workflow runs it: `/finish` (`.opencode/commands/finish.md`) runs it once per task,
+after the first passing `scripts/check all` and before the review and the pull request, and the pull
+request gives the score and the mutants accepted with their reason. It is not run again after later commits.
 
 The output gives the score and one line per mutant the tests did not detect:
 
