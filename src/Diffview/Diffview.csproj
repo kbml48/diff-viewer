@@ -44,6 +44,12 @@
     <EmbeddedResource Include="../../templates/agents-contract.md" LogicalName="Diffview.Templates.agents-contract.md" />
   </ItemGroup>
 
+  <!-- The web view (web/dist, built by `npm run build` in web/), served by Diffview.Server.Frontend. Optional:
+       without web/dist the glob is empty, the .NET build still succeeds and the server says the view is not built. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../web/dist/**" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Diffview.Tests" />
   </ItemGroup>

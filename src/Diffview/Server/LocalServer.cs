@@ -31,7 +31,7 @@ internal sealed class LocalServer : IAsyncDisposable
     public Uri Url { get; }
 
     // Port 0 picks a free port (tests). A port already in use throws an IOException from Kestrel.
-    public static async Task<LocalServer> StartAsync(int port, SummaryDto summary)
+    public static async Task<LocalServer> StartAsync(int port, SummaryDto summary, Frontend frontend)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
         builder.WebHost.UseKestrelCore().ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, port));
@@ -44,6 +44,9 @@ internal sealed class LocalServer : IAsyncDisposable
         // Serialized once: the review is built once per command (ARCHITECTURE.md, "Components and data flow").
         var summaryJson = JsonSerializer.Serialize(summary, JsonOutput.Options);
         app.MapGet("/api/summary", () => Results.Text(summaryJson, "application/json"));
+        // More specific than the SPA route below: an unknown API path is a 404, never index.html.
+        app.Map("/api/{**rest}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Unknown API endpoint"));
+        app.MapGet("/{**path}", (string? path) => frontend.Serve(path));
 
         try
         {
