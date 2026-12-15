@@ -1,5 +1,4 @@
 using System.Net;
-using System.Text;
 using System.Text.Json;
 using Diffview.Analyses;
 using Diffview.Model;
@@ -17,8 +16,9 @@ public sealed class LocalServerTests : IAsyncLifetime
     private SummaryDto _summary = null!;
     private LocalServer _server = null!;
 
-    private const string IndexHtml = "<!doctype html><title>test view</title>";
-    private const string AppJs = "console.log('test view');";
+    // The content of Server/WebDist.
+    private const string IndexHtml = "<!doctype html><title>test view</title>\n";
+    private const string AppJs = "console.log('test view');\n";
 
     public async ValueTask InitializeAsync()
     {
@@ -29,11 +29,8 @@ public sealed class LocalServerTests : IAsyncLifetime
         _repo.Commit("Add a second file", "Commit of the branch.");
         var review = Review.Load(_repo.Git, branch: null, baseRef: "main");
         _summary = SummaryDto.From(review, AnalysisRunner.RunAll(review, Registry.All));
-        _server = await LocalServer.StartAsync(0, _summary, new Frontend(new Dictionary<string, byte[]>
-        {
-            ["index.html"] = Encoding.UTF8.GetBytes(IndexHtml),
-            ["assets/app.js"] = Encoding.UTF8.GetBytes(AppJs),
-        }));
+        // Server/WebDist, embedded in this test assembly as Diffview.csproj embeds web/dist.
+        _server = await LocalServer.StartAsync(0, _summary, Frontend.Embedded(typeof(LocalServerTests).Assembly));
     }
 
     public async ValueTask DisposeAsync()
@@ -103,12 +100,15 @@ public sealed class LocalServerTests : IAsyncLifetime
     [InlineData("/")]
     [InlineData("/index.html")]
     [InlineData("/a/route/of/the/view")]
+    [InlineData("/files/src/Program.cs")]
+    [InlineData("/missing.js")]
     public async Task TheRootAndTheRoutesOfTheViewServeIndexHtml(string path)
     {
         using var response = await GetAsync(path);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("utf-8", response.Content.Headers.ContentType?.CharSet);
         Assert.Equal(IndexHtml, await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
     }
 
@@ -142,6 +142,14 @@ public sealed class LocalServerTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task TheViewIsBehindTheHostCheck()
+    {
+        using var response = await GetAsync("/", "attacker.example");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]

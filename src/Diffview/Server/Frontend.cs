@@ -10,6 +10,9 @@ internal sealed class Frontend
 {
     private const string ResourcePrefix = "web/";
 
+    // Vite's build.assetsDir (default).
+    private const string AssetsDirectory = "assets/";
+
     private static readonly FileExtensionContentTypeProvider _contentTypes = new();
 
     // Served when diffview was built without web/dist (a .NET build does not require npm).
@@ -30,10 +33,11 @@ internal sealed class Frontend
 
     public Frontend(IReadOnlyDictionary<string, byte[]> files) => _files = files;
 
-    // Read once at startup: web/dist weighs a few hundred kilobytes.
-    public static Frontend Embedded()
+    // Read once at startup: web/dist weighs a few hundred kilobytes. The assembly is a parameter for the
+    // tests, which embed a fixture under the same resource names.
+    public static Frontend Embedded(Assembly? assembly = null)
     {
-        var assembly = typeof(Frontend).Assembly;
+        assembly ??= typeof(Frontend).Assembly;
         var files = new Dictionary<string, byte[]>(StringComparer.Ordinal);
         foreach (var name in assembly.GetManifestResourceNames().Where(n => n.StartsWith(ResourcePrefix, StringComparison.Ordinal)))
         {
@@ -43,9 +47,9 @@ internal sealed class Frontend
         return new Frontend(files);
     }
 
-    // An existing file is served as is. Any other path is a route of the SPA and gets index.html, except
-    // a path whose last segment has an extension: a missing asset is a 404, not an HTML page that the
-    // browser would fail to run as a script or a stylesheet.
+    // An existing file is served as is. Any other path is a route of the SPA and gets index.html, even with
+    // a dot in it (a file path or a branch name in a route), except under assets/, where Vite writes the
+    // scripts and stylesheets: a missing asset is a 404, not an HTML page the browser would fail to run.
     public IResult Serve(string? path)
     {
         path ??= string.Empty;
@@ -53,7 +57,7 @@ internal sealed class Frontend
         {
             return Results.Bytes(file, ContentTypeOf(path));
         }
-        if (Path.HasExtension(path))
+        if (path.StartsWith(AssetsDirectory, StringComparison.Ordinal))
         {
             return Results.NotFound();
         }
@@ -62,8 +66,11 @@ internal sealed class Frontend
             : Results.Content(NotBuiltPage, "text/html; charset=utf-8");
     }
 
+    // Vite writes UTF-8: text types say so, so that index.html gets the same header by name or as a route.
     private static string ContentTypeOf(string path) =>
-        _contentTypes.TryGetContentType(path, out var contentType) ? contentType : "application/octet-stream";
+        !_contentTypes.TryGetContentType(path, out var contentType) ? "application/octet-stream"
+        : contentType.StartsWith("text/", StringComparison.Ordinal) ? $"{contentType}; charset=utf-8"
+        : contentType;
 
     private static byte[] Read(Assembly assembly, string name)
     {

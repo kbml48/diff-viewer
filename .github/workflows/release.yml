@@ -57,8 +57,9 @@ jobs:
       - name: Build the web view
         # Before dotnet publish, which embeds web/dist in the binary (src/Diffview/Diffview.csproj).
         working-directory: web
+        # --ignore-scripts: no install script of a dependency runs in the job that builds attested binaries.
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm run build
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
