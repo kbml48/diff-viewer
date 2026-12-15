@@ -33,7 +33,8 @@ internal sealed class LocalServer : IAsyncDisposable
     public Uri Url { get; }
 
     // Port 0 picks a free port (tests). A port already in use throws an IOException from Kestrel.
-    // git and review serve the file diffs, read from Git on each request.
+    // git and review serve the file diffs, read from Git on each request; review.Commits (oldest first) is
+    // served as /api/commits.
     public static async Task<LocalServer> StartAsync(int port, SummaryDto summary, GitRunner git, Review review, Frontend frontend)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
@@ -47,6 +48,8 @@ internal sealed class LocalServer : IAsyncDisposable
         // Serialized once: the review is built once per command (ARCHITECTURE.md, "Components and data flow").
         var summaryJson = JsonSerializer.Serialize(summary, JsonOutput.Options);
         app.MapGet("/api/summary", () => Results.Text(summaryJson, "application/json"));
+        var commitsJson = JsonSerializer.Serialize(review.Commits.Select(CommitDto.From).ToList(), JsonOutput.Options);
+        app.MapGet("/api/commits", () => Results.Text(commitsJson, "application/json"));
         app.MapGet("/api/diff", (HttpContext context) => ServeFileDiff(context, git, review));
         // More specific than the SPA route below: an unknown API path is a 404, never index.html.
         app.Map("/api/{**rest}", () => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: "Unknown API endpoint"));
