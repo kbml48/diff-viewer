@@ -16,7 +16,7 @@ public sealed class MutationScriptTests : IDisposable
     {
         // A BOM, a 2-byte and a 4-byte UTF-8 character: Stryker counts UTF-16 code units after the BOM,
         // so line 2 starts at 7 ("// é😀\n"), not at 13 (bytes).
-        _repo.WriteFile("src/App/Multi.cs", "﻿// é😀\nb\nc\nd\ne\n");
+        _repo.WriteFile("src/App/Multi.cs", "\uFEFF// é😀\nb\nc\nd\ne\n");
         _repo.WriteFile("src/App/Deleted.cs", "one\ntwo\nthree\n");
         _repo.WriteFile("src/App/Crlf.cs", "first\r\nsecond\r\nthird\r\n");
         _repo.WriteFile("src/App/Old.cs", "1\n2\n3\n4\n5\n");
@@ -24,9 +24,10 @@ public sealed class MutationScriptTests : IDisposable
         _repo.WriteFile("tests/App.Tests/Tests.cs", "a\n");
         _repo.Commit("chore: initial commit", "Base of the branch.");
         _repo.CreateBranch("feature");
-        _repo.WriteFile("src/App/Multi.cs", "﻿// é😀\nB\nc\nd\nE\nf\n");
+        _repo.WriteFile("src/App/Multi.cs", "\uFEFF// é😀\nB\nc\nd\nE\nf\n");
         _repo.WriteFile("src/App/Deleted.cs", "one\nthree\n");
-        _repo.WriteFile("src/App/Added.cs", "x\ny\n");
+        // No newline at the end: the span ends with the file.
+        _repo.WriteFile("src/App/Added.cs", "x\ny");
         // A renamed file: only its modified line, positions in the new file.
         _repo.Git.Run("mv", "src/App/Old.cs", "src/App/Renamed.cs");
         _repo.WriteFile("src/App/Renamed.cs", "1\n2\nTHREE\n4\n5\n");
@@ -41,7 +42,7 @@ public sealed class MutationScriptTests : IDisposable
         Assert.True(exitCode == 0, error);
         Assert.Equal(
             """
-            **/src/App/Added.cs{0..4}
+            **/src/App/Added.cs{0..3}
             **/src/App/Crlf.cs{7..15}
             **/src/App/Multi.cs{7..9}
             **/src/App/Multi.cs{13..17}

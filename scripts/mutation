@@ -35,8 +35,10 @@ merge_base=$(git merge-base "$base" HEAD)
 # Stryker reads the span as character positions in the text of the file (TextSpan.FromBounds, end
 # excluded), as File.ReadAllText decodes it: UTF-16 code units, BOM left out, CRLF counted as two
 # characters. The positions come from the file in the working tree, which is what Stryker mutates.
+# Sources are read as UTF-8: a file with a UTF-16 or UTF-32 BOM would get wrong spans.
 # Stryker only keeps a mutant whose syntax node lies entirely within a span: a mutation of a node that
-# spans changed and unchanged lines (a whole statement or block) is left out.
+# spans changed and unchanged lines (a whole statement or block) is left out. Glob characters such as
+# [ or * in a file name are still read as patterns by Stryker.
 # The list goes through a variable: a failure inside a process substitution would go unnoticed.
 pattern_list=$(node - "$merge_base" <<'EOF'
 const { execFileSync } = require("node:child_process");
@@ -55,10 +57,11 @@ for (let i = 0; i < fields.length - 1; ) {
   const file = paths.at(-1);
   // :(literal): a path with glob characters names that file only. -U0: a hunk is exactly a block of
   // changed lines, its header `@@ -a,b +start,count @@` (count 1 when omitted, 0 when only deleted).
-  const diff = git("diff", "-U0", "-M", "--no-color", "--no-ext-diff", "--no-textconv", mergeBase, "--",
+  // --inter-hunk-context=0: a diff.interHunkContext setting would merge blocks across unchanged lines.
+  const diff = git("diff", "-U0", "--inter-hunk-context=0", "-M", "--no-color", "--no-ext-diff", "--no-textconv", mergeBase, "--",
     ...paths.map((path) => `:(literal)${path}`));
   let text = fs.readFileSync(file, "utf8");
-  if (text.startsWith("﻿")) text = text.slice(1);
+  if (text.startsWith("\uFEFF")) text = text.slice(1);
   // Git splits lines on LF only: a CR before it stays part of the line, as in Stryker's positions.
   const lineStarts = [0];
   for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) lineStarts.push(at + 1);
