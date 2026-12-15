@@ -1,5 +1,7 @@
 using System.Net;
 using System.Text.Json;
+using Diffview.Git;
+using Diffview.Model;
 using Diffview.Output;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -31,8 +33,9 @@ internal sealed class LocalServer : IAsyncDisposable
     public Uri Url { get; }
 
     // Port 0 picks a free port (tests). A port already in use throws an IOException from Kestrel.
-    // commits: the commits of the range, oldest first (Review.Commits).
-    public static async Task<LocalServer> StartAsync(int port, SummaryDto summary, IReadOnlyList<CommitDto> commits)
+    // git and review serve the file diffs, read from Git on each request; review.Commits (oldest first) is
+    // served as /api/commits.
+    public static async Task<LocalServer> StartAsync(int port, SummaryDto summary, GitRunner git, Review review)
     {
         var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
         builder.WebHost.UseKestrelCore().ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, port));
@@ -45,8 +48,9 @@ internal sealed class LocalServer : IAsyncDisposable
         // Serialized once: the review is built once per command (ARCHITECTURE.md, "Components and data flow").
         var summaryJson = JsonSerializer.Serialize(summary, JsonOutput.Options);
         app.MapGet("/api/summary", () => Results.Text(summaryJson, "application/json"));
-        var commitsJson = JsonSerializer.Serialize(commits, JsonOutput.Options);
+        var commitsJson = JsonSerializer.Serialize(review.Commits.Select(CommitDto.From).ToList(), JsonOutput.Options);
         app.MapGet("/api/commits", () => Results.Text(commitsJson, "application/json"));
+        app.MapGet("/api/diff", (HttpContext context) => ServeFileDiff(context, git, review));
 
         try
         {
@@ -66,6 +70,32 @@ internal sealed class LocalServer : IAsyncDisposable
     public Task WaitForShutdownAsync() => _app.WaitForShutdownAsync();
 
     public ValueTask DisposeAsync() => _app.DisposeAsync();
+
+    // Only the paths of the review are served (invariant 7): any other path, even of a file that exists,
+    // answers 404 before Git runs, so that the view cannot read arbitrary files or revisions.
+    private static IResult ServeFileDiff(HttpContext context, GitRunner git, Review review)
+    {
+        var path = context.Request.Query["path"];
+        var file = path.Count == 1 ? review.Files.FirstOrDefault(file => file.Path == path[0]) : null;
+        if (file is null)
+        {
+            return Results.Problem(
+                statusCode: StatusCodes.Status404NotFound,
+                title: "File not in the review",
+                detail: "The path query parameter must be the path of one file changed in the reviewed range.");
+        }
+        // Read synchronously on each request: a local view has one user. A Git failure is reported, not hidden.
+        FileDiffDto diff;
+        try
+        {
+            diff = FileDiffDto.From(file, FileDiffReader.Read(git, review.Range, file));
+        }
+        catch (Exception exception) when (exception is GitCommandException or GitNotFoundException or InvalidDataException)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "Cannot read the diff", detail: exception.Message);
+        }
+        return Results.Text(JsonSerializer.Serialize(diff, JsonOutput.Options), "application/json");
+    }
 
     // DNS rebinding protection: a page of another site whose name resolves to 127.0.0.1 sends its own
     // name in the Host header. Only the two names of this server, with its port, are accepted.

@@ -21,16 +21,22 @@ public sealed class LocalServerTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _repo.WriteFile("a.txt", "a\n");
-        _repo.Commit("Add a first file", "Commit of main.");
+        _repo.WriteFile("unchanged.txt", "u\n");
+        _repo.WriteFile("old name.txt", "1\n2\n3\n4\n5\n");
+        _repo.Commit("Add the first files", "Commit of main.");
         _repo.CreateBranch("feature");
         _repo.WriteFile("b.txt", "b\n");
-        _firstBranchSha = _repo.Commit("Add a second file", "Commit of the branch.");
+        _repo.WriteFile("a.txt", "a\nz");
+        File.Delete(Path.Combine(_repo.RepositoryPath, "old name.txt"));
+        _repo.WriteFile("new name.txt", "1\n2\n3\n4\nfive\n");
+        _repo.WriteFile("image.bin", "\0\u0001binary");
+        _firstBranchSha = _repo.Commit("Change the files", "Commit of the branch.");
         _repo.WriteFile("b.txt", "b\nc\n");
         _repo.WriteFile("c.txt", "c\n");
         _secondBranchSha = _repo.Commit("Extend the second file", "Second commit of the branch.\n\nRisk: b.txt grows\nRisk: c.txt is new");
         var review = Review.Load(_repo.Git, branch: null, baseRef: "main");
         _summary = SummaryDto.From(review, AnalysisRunner.RunAll(review, Registry.All));
-        _server = await LocalServer.StartAsync(0, _summary, [.. review.Commits.Select(CommitDto.From)]);
+        _server = await LocalServer.StartAsync(0, _summary, _repo.Git, review);
     }
 
     public async ValueTask DisposeAsync()
@@ -81,11 +87,13 @@ public sealed class LocalServerTests : IAsyncLifetime
         Assert.Equal(2, commits.Count);
 
         Assert.Equal(_firstBranchSha, commits[0].GetProperty("sha").GetString());
-        Assert.Equal("Add a second file", commits[0].GetProperty("title").GetString());
+        Assert.Equal("Change the files", commits[0].GetProperty("title").GetString());
         Assert.Equal("Commit of the branch.", commits[0].GetProperty("body").GetString());
         Assert.Empty(commits[0].GetProperty("trailers").EnumerateArray());
-        var firstFile = Assert.Single(commits[0].GetProperty("files").EnumerateArray());
-        Assert.Equal(("b.txt", 1, 0), (firstFile.GetProperty("path").GetString(), firstFile.GetProperty("additions").GetInt32(), firstFile.GetProperty("deletions").GetInt32()));
+        // A rename carries its new path; a binary counts 0 lines.
+        Assert.Equal(
+            [("a.txt", 1, 0), ("b.txt", 1, 0), ("image.bin", 0, 0), ("new name.txt", 1, 1)],
+            commits[0].GetProperty("files").EnumerateArray().Select(file => (file.GetProperty("path").GetString(), file.GetProperty("additions").GetInt32(), file.GetProperty("deletions").GetInt32())));
 
         Assert.Equal(_secondBranchSha, commits[1].GetProperty("sha").GetString());
         Assert.Equal("Extend the second file", commits[1].GetProperty("title").GetString());
@@ -107,6 +115,70 @@ public sealed class LocalServerTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.DoesNotContain("\"sha\"", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
+    }
+
+    private async Task<JsonElement> GetDiffAsync(string path)
+    {
+        using var response = await GetAsync($"/api/diff?path={Uri.EscapeDataString(path)}");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return json.RootElement.Clone();
+    }
+
+    private static string Lines(JsonElement diff) => string.Join(
+        " | ",
+        diff.GetProperty("hunks").EnumerateArray().SelectMany(hunk => hunk.GetProperty("lines").EnumerateArray()).Select(line =>
+            $"{line.GetProperty("kind").GetString()} {line.GetProperty("oldNumber").GetRawText()} {line.GetProperty("newNumber").GetRawText()} "
+            + $"{line.GetProperty("text").GetString()} {line.GetProperty("noNewlineAtEnd").GetBoolean()}"));
+
+    [Fact]
+    public async Task TheDiffOfAModifiedFileHasItsHunks()
+    {
+        var diff = await GetDiffAsync("a.txt");
+
+        Assert.Equal("modified", diff.GetProperty("status").GetString());
+        Assert.False(diff.GetProperty("isBinary").GetBoolean());
+        Assert.Equal("@@ -1 +1,2 @@", diff.GetProperty("hunks")[0].GetProperty("header").GetString());
+        Assert.Equal("context 1 1 a False | addition null 2 z True", Lines(diff));
+    }
+
+    [Fact]
+    public async Task TheDiffOfARenamedFileComparesItsTwoPaths()
+    {
+        var diff = await GetDiffAsync("new name.txt");
+
+        Assert.Equal("renamed", diff.GetProperty("status").GetString());
+        Assert.Equal("old name.txt", diff.GetProperty("oldPath").GetString());
+        Assert.Equal("context 2 2 2 False | context 3 3 3 False | context 4 4 4 False | deletion 5 null 5 False | addition null 5 five False", Lines(diff));
+    }
+
+    [Fact]
+    public async Task TheDiffOfABinaryFileHasNoContent()
+    {
+        var diff = await GetDiffAsync("image.bin");
+
+        Assert.True(diff.GetProperty("isBinary").GetBoolean());
+        Assert.Empty(diff.GetProperty("hunks").EnumerateArray());
+    }
+
+    // Only the paths of the review are served (ARCHITECTURE.md, invariant 7): an unchanged file, the old path of a
+    // rename, a path outside the repository, a pathspec or an option are all rejected before Git runs.
+    [Theory]
+    [InlineData("/api/diff")]
+    [InlineData("/api/diff?path=")]
+    [InlineData("/api/diff?path=unchanged.txt")]
+    [InlineData("/api/diff?path=old%20name.txt")]
+    [InlineData("/api/diff?path=../a.txt")]
+    [InlineData("/api/diff?path=*.txt")]
+    [InlineData("/api/diff?path=--output=x")]
+    [InlineData("/api/diff?path=a.txt&path=b.txt")]
+    public async Task PathsOutsideTheReviewAreNotFound(string url)
+    {
+        using var response = await GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
     [Theory]

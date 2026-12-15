@@ -1,4 +1,5 @@
 using System.Net.Sockets;
+using Diffview.Git;
 using Diffview.Model;
 using Diffview.Output;
 using Diffview.Server;
@@ -13,13 +14,13 @@ internal static class ServeCommand
     // Fixed rather than random, so that an SSH tunnel (`ssh -L 4280:127.0.0.1:4280`) can be written once.
     public const int DefaultPort = 4280;
 
-    public static int Run(Review review, IReadOnlyList<IAnalysis> analyses, int port, bool open, TextWriter output, TextWriter error)
+    public static int Run(GitRunner git, Review review, IReadOnlyList<IAnalysis> analyses, int port, bool open, TextWriter output, TextWriter error)
     {
         var summary = SummaryDto.From(review, AnalysisRunner.RunAll(review, analyses));
         LocalServer server;
         try
         {
-            server = LocalServer.StartAsync(port, summary, [.. review.Commits.Select(CommitDto.From)]).GetAwaiter().GetResult();
+            server = LocalServer.StartAsync(port, summary, git, review).GetAwaiter().GetResult();
         }
         catch (Exception exception) when (exception is IOException or SocketException)
         {
