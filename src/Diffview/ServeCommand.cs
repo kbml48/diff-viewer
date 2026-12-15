@@ -20,7 +20,7 @@ internal static class ServeCommand
         LocalServer server;
         try
         {
-            server = LocalServer.StartAsync(port, summary, git, review).GetAwaiter().GetResult();
+            server = LocalServer.StartAsync(port, summary, git, review, Frontend.Embedded()).GetAwaiter().GetResult();
         }
         catch (Exception exception) when (exception is IOException or SocketException)
         {
