@@ -81,7 +81,16 @@ internal sealed class LocalServer : IAsyncDisposable
                 title: "File not in the review",
                 detail: "The path query parameter must be the path of one file changed in the reviewed range.");
         }
-        var diff = FileDiffDto.From(file, FileDiffReader.Read(git, review.Range, file));
+        // Read synchronously on each request: a local view has one user. A Git failure is reported, not hidden.
+        FileDiffDto diff;
+        try
+        {
+            diff = FileDiffDto.From(file, FileDiffReader.Read(git, review.Range, file));
+        }
+        catch (Exception exception) when (exception is GitCommandException or GitNotFoundException or InvalidDataException)
+        {
+            return Results.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "Cannot read the diff", detail: exception.Message);
+        }
         return Results.Text(JsonSerializer.Serialize(diff, JsonOutput.Options), "application/json");
     }
 

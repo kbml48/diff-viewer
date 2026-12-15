@@ -7,12 +7,13 @@ internal static class FileDiffReader
     {
         // The same options as ChangedFileReader, so that the hunks match its counts (-M, submodules).
         // --unified=3 and the a/ b/ prefixes ignore diff.context, diff.noprefix and diff.mnemonicPrefix.
-        // A rename is only detected when both of its paths are in the pathspec. ":(literal)" keeps a path
-        // such as "*.cs" from matching other files, and "--" keeps any path from being read as an option.
+        // --submodule=short ignores diff.submodule. A rename is only detected when both of its paths are in
+        // the pathspec. ":(top,literal)" reads a path from the repository root, not from the working directory
+        // (a subfolder), and keeps a path such as "*.cs" from matching other files; "--" keeps it from being an option.
         string[] paths = file.OldPath is null ? [file.Path] : [file.OldPath, file.Path];
         var output = git.Run(
             "diff", ["--no-color", "--no-relative", "-M", "--unified=3", "--src-prefix=a/", "--dst-prefix=b/",
-            "--ignore-submodules=none", range.MergeBase, range.BranchSha, "--", .. paths.Select(path => $":(literal){path}")]);
+            "--ignore-submodules=none", "--submodule=short", range.MergeBase, range.BranchSha, "--", .. paths.Select(path => $":(top,literal){path}")]);
         return UnifiedDiffParser.Parse(output);
     }
 }

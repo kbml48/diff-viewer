@@ -17,20 +17,9 @@ public sealed class UnifiedDiffParserTests
         Assert.False(diff.IsBinary);
         Assert.Equal(["@@ -1,3 +1,3 @@ class F", "@@ -10,2 +10,3 @@"], diff.Hunks.Select(hunk => hunk.Header));
         Assert.Equal(
-            [
-                new DiffLine(DiffLineKind.Context, 1, 1, "one", false),
-                new DiffLine(DiffLineKind.Deletion, 2, null, "two", false),
-                new DiffLine(DiffLineKind.Addition, null, 2, "TWO", false),
-                new DiffLine(DiffLineKind.Context, 3, 3, "three", false),
-            ],
-            diff.Hunks[0].Lines);
-        Assert.Equal(
-            [
-                new DiffLine(DiffLineKind.Context, 10, 10, "ten", false),
-                new DiffLine(DiffLineKind.Addition, null, 11, "new", false),
-                new DiffLine(DiffLineKind.Context, 11, 12, "eleven", false),
-            ],
-            diff.Hunks[1].Lines);
+            ["Context 1 1 one", "Deletion 2  two", "Addition  2 TWO", "Context 3 3 three", "Context 10 10 ten", "Addition  11 new", "Context 11 12 eleven"],
+            diff.Hunks.SelectMany(hunk => hunk.Lines).Select(line => $"{line.Kind} {line.OldNumber} {line.NewNumber} {line.Text}"));
+        Assert.DoesNotContain(diff.Hunks.SelectMany(hunk => hunk.Lines), line => line.NoNewlineAtEnd);
     }
 
     [Fact]
@@ -39,12 +28,7 @@ public sealed class UnifiedDiffParserTests
         var diff = UnifiedDiffParser.Parse(Output(
             "@@ -1 +1 @@", "-old", @"\ No newline at end of file", "+new", @"\ No newline at end of file"));
 
-        Assert.Equal(
-            [
-                new DiffLine(DiffLineKind.Deletion, 1, null, "old", true),
-                new DiffLine(DiffLineKind.Addition, null, 1, "new", true),
-            ],
-            diff.Hunks.Single().Lines);
+        Assert.Equal([new DiffLine(DiffLineKind.Deletion, 1, null, "old", true), new DiffLine(DiffLineKind.Addition, null, 1, "new", true)], diff.Hunks.Single().Lines);
     }
 
     // Counted from the hunk header, content lines that look like headers stay lines of the hunk.
