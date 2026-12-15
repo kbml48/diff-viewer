@@ -4,6 +4,7 @@
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
+    <PackageVersion Include="LateApexEarlySpeed.Json.Schema" Version="5.0.1" />
     <PackageVersion Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
     <PackageVersion Include="System.CommandLine" Version="3.0.1" />
     <PackageVersion Include="TngTech.ArchUnitNET" Version="0.13.5" />
