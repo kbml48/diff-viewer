@@ -3,9 +3,9 @@ using Diffview.Model;
 
 namespace Diffview.Output;
 
-// Text output of `diffview check` (SPEC-V1.md, "Verdict et `diffview check`"): the range, every finding by
-// severity in display order (the analysis order within a severity), then the verdict.
-internal static class CheckText
+// Text output shared by `diffview check` and `diffview summary` (SPEC-V1.md, "Verdict et `diffview check`"): the
+// range, every finding by severity in display order (the analysis order within a severity), then the verdict.
+internal static class ResultsText
 {
     public static void Write(TextWriter output, ReviewRange range, IReadOnlyList<AnalysisResult> results, Verdict verdict)
     {

@@ -11,7 +11,7 @@ internal static class CheckCommand
     {
         var results = AnalysisRunner.RunAll(review, analyses);
         var verdict = Verdicts.From(results);
-        CheckText.Write(output, review.Range, results, verdict);
+        ResultsText.Write(output, review.Range, results, verdict);
         return verdict == Verdict.Pass ? ExitCodes.Success : ExitCodes.CheckFailed;
     }
 }
