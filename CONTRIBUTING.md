@@ -110,8 +110,12 @@ Limits and exceptions:
 
 Coverage says which code the tests execute; mutation testing says whether they would notice an
 error in it. `scripts/mutation [base]` (default `origin/main`) runs [Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/)
-(local tool pinned in [`.config/dotnet-tools.json`](.config/dotnet-tools.json)) on the C# files of
-`src/` changed since the merge base with `base`, committed or not (untracked files are left out).
+(local tool pinned in [`.config/dotnet-tools.json`](.config/dotnet-tools.json)) on the lines added or
+modified in the C# files of `src/` since the merge base with `base`, committed or not (untracked files
+are left out; lines only deleted give nothing to mutate). A mutation is tested only when the code it
+changes lies entirely within those lines: one of a whole statement or block that is only partly
+changed is left out (`Ignored`). `scripts/mutation --patterns [base]` prints the spans given to Stryker
+without running it.
 It takes minutes and is not a contract step: there is no threshold, and it only fails when Stryker
 cannot run. The `mutation` workflow runs it on every pull request (Linux, not a required check),
 writes the same output in the job summary and uploads the HTML report as the `mutation-report` artifact.

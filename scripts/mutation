@@ -1,38 +1,95 @@
 #!/usr/bin/env bash
-# Mutation testing of the C# files of src/ changed since a base: do the tests detect an error in the
+# Mutation testing of the C# lines of src/ changed since a base: do the tests detect an error in the
 # code a branch changes, not only execute it (which is all the coverage says)?
 #
-# Usage: scripts/mutation [base]   (default: origin/main)
+# Usage: scripts/mutation [--patterns] [base]   (default base: origin/main)
 #
-# Mutates the src/**/*.cs files that differ between the merge base of <base> and the working tree,
-# with Stryker.NET (local tool pinned in .config/dotnet-tools.json). Prints on stdout, in Markdown,
-# the mutation score and the undetected mutants (file, line, mutation); Stryker logs go to stderr.
-# HTML and JSON reports: artifacts/mutation/reports/.
+# Mutates the lines added or modified in the src/**/*.cs files between the merge base of <base> and
+# the working tree, with Stryker.NET (local tool pinned in .config/dotnet-tools.json): the review
+# volume is set per branch, so is the mutation. Lines only deleted give nothing to mutate.
+# Prints on stdout, in Markdown, the mutation score and the undetected mutants (file, line, mutation);
+# Stryker logs go to stderr. HTML and JSON reports: artifacts/mutation/reports/.
+# With --patterns, only prints the --mutate patterns given to Stryker, one per line, without running it.
 # Exit code: 0 whatever the score (no threshold); non-zero only when Stryker cannot run.
+# Run it from anywhere inside the repository.
 set -euo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
-
-readonly base=${1:-origin/main}
+print_patterns=false
+if [[ ${1-} == --patterns ]]; then
+  print_patterns=true
+  shift
+fi
+if (($# > 1)); then
+  echo 'usage: scripts/mutation [--patterns] [base]' >&2
+  exit 2
+fi
+readonly print_patterns base=${1:-origin/main}
 readonly test_project=tests/Diffview.Tests
+
+cd "$(git rev-parse --show-toplevel)"
 readonly output=$PWD/artifacts/mutation
 
 merge_base=$(git merge-base "$base" HEAD)
-# Without a commit range, git diff compares with the working tree: uncommitted changes are mutated too.
-# -z: paths with non-ASCII characters are not quoted, so they still match the --mutate patterns
-# (glob characters such as [ or * in a file name are still read as patterns by Stryker).
+
+# One Stryker pattern per block of added or modified lines: `**/<file>{<start>..<end>}`.
+# Stryker reads the span as character positions in the text of the file (TextSpan.FromBounds, end
+# excluded), as File.ReadAllText decodes it: UTF-16 code units, BOM left out, CRLF counted as two
+# characters. The positions come from the file in the working tree, which is what Stryker mutates.
+# Sources are read as UTF-8: a file with a UTF-16 or UTF-32 BOM would get wrong spans.
+# Stryker only keeps a mutant whose syntax node lies entirely within a span: a mutation of a node that
+# spans changed and unchanged lines (a whole statement or block) is left out. Glob characters such as
+# [ or * in a file name are still read as patterns by Stryker.
 # The list goes through a variable: a failure inside a process substitution would go unnoticed.
-changed_list=$(git diff -z --name-only --diff-filter=AMR "$merge_base" -- 'src/*.cs' | tr '\0' '\n')
-mapfile -t changed < <(printf '%s' "$changed_list")
-if ((${#changed[@]} == 0)); then
+pattern_list=$(node - "$merge_base" <<'EOF'
+const { execFileSync } = require("node:child_process");
+const fs = require("node:fs");
+const [mergeBase] = process.argv.slice(2);
+const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 30 });
+
+// Without a commit range, git diff compares with the working tree: uncommitted changes are mutated too.
+// -z: one field per path, unquoted; a rename gives its status, then the old and the new path.
+const fields = git("diff", "-z", "--name-status", "-M", "--diff-filter=AMR", mergeBase, "--", "src/*.cs").split("\0");
+const patterns = [];
+for (let i = 0; i < fields.length - 1; ) {
+  const renamed = fields[i].startsWith("R");
+  const paths = fields.slice(i + 1, i + (renamed ? 3 : 2));
+  i += renamed ? 3 : 2;
+  const file = paths.at(-1);
+  // :(literal): a path with glob characters names that file only. -U0: a hunk is exactly a block of
+  // changed lines, its header `@@ -a,b +start,count @@` (count 1 when omitted, 0 when only deleted).
+  // --inter-hunk-context=0: a diff.interHunkContext setting would merge blocks across unchanged lines.
+  const diff = git("diff", "-U0", "--inter-hunk-context=0", "-M", "--no-color", "--no-ext-diff", "--no-textconv", mergeBase, "--",
+    ...paths.map((path) => `:(literal)${path}`));
+  let text = fs.readFileSync(file, "utf8");
+  if (text.startsWith("\uFEFF")) text = text.slice(1);
+  // Git splits lines on LF only: a CR before it stays part of the line, as in Stryker's positions.
+  const lineStarts = [0];
+  for (let at = text.indexOf("\n"); at !== -1; at = text.indexOf("\n", at + 1)) lineStarts.push(at + 1);
+  for (const [, start, count = "1"] of diff.matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) {
+    if (count === "0") continue;
+    const first = Number(start) - 1;
+    const end = lineStarts[first + Number(count)] ?? text.length;
+    patterns.push(`**/${file}{${lineStarts[first]}..${end}}`);
+  }
+}
+process.stdout.write(patterns.join("\n"));
+EOF
+)
+mapfile -t patterns < <(printf '%s' "$pattern_list")
+
+if $print_patterns; then
+  if ((${#patterns[@]} > 0)); then printf '%s\n' "${patterns[@]}"; fi
+  exit 0
+fi
+if ((${#patterns[@]} == 0)); then
   printf '### Mutation testing (no threshold)\n\n'
-  echo "No C# file of src/ changed since $base: nothing to mutate."
+  echo "No C# line of src/ added or modified since $base: nothing to mutate."
   exit 0
 fi
 
 mutate=()
-for file in "${changed[@]}"; do
-  mutate+=(--mutate "**/$file")
+for pattern in "${patterns[@]}"; do
+  mutate+=(--mutate "$pattern")
 done
 
 dotnet tool restore >&2
@@ -40,11 +97,14 @@ dotnet tool restore >&2
 rm -rf "$output/reports"
 # --break-at 0: the score never fails the run. The MTP runner of Stryker is in preview: it is the
 # only one that runs xunit v3 tests on Microsoft.Testing.Platform (global.json).
+# Stryker also reads tests/Diffview.Tests/stryker-config.json: coverage-analysis perTestInIsolation,
+# as perTest waits ~10 s on each test after the first one that starts the mutated diffview as a child
+# process (stryker-mutator/stryker-net#4056) and then runs every mutant against those tests.
 (cd "$test_project" && dotnet stryker --test-runner mtp --break-at 0 "${mutate[@]}" \
   --reporter Html --reporter Json --output "$output") >&2
 
-# Score as Stryker computes it: detected / (detected + undetected); ignored and non-compiling
-# mutants do not count.
+# Score as Stryker computes it: detected / (detected + undetected); ignored mutants (outside the
+# changed lines, among others) and non-compiling mutants do not count.
 node - "$output/reports/mutation-report.json" "$PWD" <<'EOF'
 const [reportPath, root] = process.argv.slice(2);
 const path = require("node:path");
@@ -63,7 +123,7 @@ for (const [file, { mutants }] of Object.entries(report.files)) {
 const total = detectedCount + survivors.length;
 console.log("### Mutation testing (no threshold)\n");
 if (total === 0) {
-  console.log("No mutant could be tested in the changed files.");
+  console.log("No mutant could be tested in the changed lines.");
   process.exit(0);
 }
 console.log(`Score: ${((100 * detectedCount) / total).toFixed(2)}% (${detectedCount}/${total} mutants detected)\n`);
