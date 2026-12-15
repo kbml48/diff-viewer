@@ -17,15 +17,39 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
    worktrees share that directory; create it if needed). When it passes, read only the exit code;
    when it fails, read only the errors around the last `==> ` line, which names the step being run,
    or the end of the log when it has none (grep or tail the file). Delete that log, and only that
-   one, at step 5 or when you stop.
+   one, at step 6 or when you stop.
 3. On failure, fix **all** the problems reported, commit (contract format, why in the body,
    `Risk:` trailers) and go back to step 2. If three consecutive runs fail on the same step with
    the same error, stop and explain the blocker: do not write a report.
-4. Review. Launch the `reviewer` subagent with only this message: `Base branch: main`.
+4. Mutation, once per task: after the first passing run of step 2, and only if no pull request
+   exists for the branch yet (skip this step when `gh pr view` shows one: the session was relaunched
+   after the PR was opened; if it fails for another reason than "no pull requests found", such as
+   network or authentication, stop and explain it). It is not a contract step: it never goes in the
+   report and is not run again after later commits. `<dir>` = `$(git rev-parse --git-common-dir)/diffview`
+   (worktrees share it), `<result>` = `<dir>/mutation-<number>.md` and `<start>` = the oldest
+   commit of the branch, `git rev-list --reverse --first-parent origin/main..HEAD | head -1` (it
+   does not change when `origin/main` is merged in). Skip this step when the first line of `<result>`
+   is `Branch start: <start>`: it holds the run already done for this branch, even after your
+   context was compacted or the session restarted. Otherwise (no file, or one left by an earlier
+   branch of the issue), write that line to `<result>`, overwriting it, run `git fetch origin main`,
+   then `scripts/mutation` as is (default base `origin/main`): never choose the files or the tests
+   it measures. Append its stdout to `<result>`, send its stderr (Stryker logs) to
+   `<dir>/mutation-<number>.log`, read only the Markdown in `<result>` and append the duration.
+   - Exit code 0: delete the log. For each `Survived` or `NoCoverage` mutant, either add a test and
+     check that it fails with that mutation applied by hand (revert it afterwards), or accept the
+     mutant with a reason (change not observable, equivalent expression…); append each decision to
+     `<result>` as you take it. Put every added test in a single commit, then go back to step 2 (and
+     on to step 5, not here). Without any added test, go on to step 5.
+   - Non-zero exit code (Stryker could not run): the task is not blocked. Read only the end of the
+     log for the cause, append it to `<result>`, delete the log and go on to step 5.
+
+   Delete `<result>` once the PR is opened (step 7). Keep it when you stop on a blocker, including
+   a failed push or `gh pr create`: the session that resumes the branch reuses it.
+5. Review. Launch the `reviewer` subagent with only this message: `Base branch: main`.
    Never add context about the task. If the verdict is `ko`, or if you choose to fix `minor`
    findings, fix all the findings you address, from that review, in a single commit, then go back
    to step 2 (a new review is required). Never relaunch the review for one finding at a time.
-5. Report. Check that `HEAD` is the commit every step and the review ran on. The report is
+6. Report. Check that `HEAD` is the commit every step and the review ran on. The report is
    `<report>` = `$(git rev-parse --git-common-dir)/diffview/<sha>.json` (`<sha>` =
    `git rev-parse HEAD`; create the directory if needed). Write the skeleton to a temporary file
    first, `scripts/diffview report --template > <report>.tmp`, and move it to `<report>` only if
@@ -43,7 +67,7 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
    - exit code 2: an environment error; stop and explain it.
 
    The PR is opened only once `check` exits with 0.
-6. Pull request. Push with `git push -u origin HEAD` (never force). Open it with
+7. Pull request. Push with `git push -u origin HEAD` (never force). Open it with
    `gh pr create --base main --title '<title>' --body-file <file>` (`gh pr create` does not apply the
    template by itself), `<file>` written outside the working tree, e.g.
    `$(git rev-parse --git-common-dir)/diffview/pr-body-<sha>.md` (one file per commit: worktrees
@@ -59,10 +83,13 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
      - "Review map and volume" contains the rest of that output (the table by category, the volume
        and the unclassified files);
      - "Verification" gives the result of each step, the review verdict and the findings left
-       as is, the output of `scripts/diffview check` in a code block, and ends with the report path,
+       as is, the mutation result of step 4, from its `<result>` file (score, duration, mutants
+       killed by the added tests, mutants accepted with their reason; or the script's message when
+       it had nothing to mutate or no mutant could be tested, or the cause of the Stryker failure),
+       the output of `scripts/diffview check` in a code block, and ends with the report path,
        `<sha>` replaced by the full sha
        (keep the `$(git rev-parse --git-common-dir)` form: no local path in the PR).
 
    If a pull request already exists for the branch (`gh pr view`), push and update its body
-   with `gh pr edit --body-file <file>` instead, keeping the same template.
-7. Give the user the PR URL and the report path.
+   with `gh pr edit --body-file <file>` instead, keeping the same template and its mutation result.
+8. Give the user the PR URL and the report path.
