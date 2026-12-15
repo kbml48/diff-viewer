@@ -49,6 +49,10 @@
   <ItemGroup>
     <EmbeddedResource Include="../../web/dist/**" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
+  <!-- The release workflow sets RequireWebView: a published binary without its view is an error. -->
+  <Target Name="RequireWebView" BeforeTargets="Build" Condition="'$(RequireWebView)' == 'true' And !Exists('../../web/dist/index.html')">
+    <Error Text="web/dist/index.html is missing: run `npm ci` and `npm run build` in web/ before publishing." />
+  </Target>
 
   <ItemGroup>
     <InternalsVisibleTo Include="Diffview.Tests" />

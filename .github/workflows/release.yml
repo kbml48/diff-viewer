@@ -51,6 +51,15 @@ jobs:
             exit 1
           fi
       # No dependency cache, unlike ci.yml: a poisoned cache must not reach attested binaries.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+      - name: Build the web view
+        # Before dotnet publish, which embeds web/dist in the binary (src/Diffview/Diffview.csproj).
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -63,7 +72,7 @@ jobs:
             echo "::error::tag $TAG is not v<major>.<minor>.<patch>[-<prerelease>]"
             exit 1
           fi
-          dotnet publish src/Diffview -c Release -r "$RID" -p:Version="$version" -o publish
+          dotnet publish src/Diffview -c Release -r "$RID" -p:Version="$version" -p:RequireWebView=true -o publish
       - name: Smoke test
         run: |
           # On Windows the line ends with \r\n, and command substitution only strips the \n.
