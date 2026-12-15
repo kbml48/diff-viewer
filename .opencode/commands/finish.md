@@ -11,14 +11,19 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
 2. Contract steps. Run `scripts/check all`: it runs every step of `.diffview.yml` in the contract
    order and stops at the first failure. If `main:.diffview.yml` defines a step with another
    command, run the `.diffview.yml` commands one by one instead, and leave out the steps marked
-   `skip` or `TODO`.
+   `skip` or `TODO`. Keep their output out of your context: redirect it, overwriting it at each run,
+   to `> "$(git rev-parse --git-common-dir)/diffview/check-<number>.log" 2>&1` (one log per issue:
+   worktrees share that directory; create it if needed). When it passes, read only the exit code;
+   when it fails, read only the errors around the last `==> ` line, which names the step being run,
+   or the end of the log when it has none (grep or tail the file). Delete that log, and only that
+   one, at step 5 or when you stop.
 3. On failure, fix **all** the problems reported, commit (contract format, why in the body,
    `Risk:` trailers) and go back to step 2. If three consecutive runs fail on the same step with
    the same error, stop and explain the blocker: do not write a report.
 4. Review. Launch the `reviewer` subagent with only this message: `Base branch: main`.
    Never add context about the task. If the verdict is `ko`, or if you choose to fix `minor`
-   findings, fix all the findings you address in a single commit and go back to step 2
-   (a new review is required).
+   findings, fix all the findings you address, from that review, in a single commit, then go back
+   to step 2 (a new review is required). Never relaunch the review for one finding at a time.
 5. Report. Check that `HEAD` is the commit every step and the review ran on, then write
    `$(git rev-parse --git-common-dir)/diffview/<sha>.json` (`<sha>` = `git rev-parse HEAD`;
    create the directory if needed) in the format of contract section 6, with `"agent": "opencode"`
