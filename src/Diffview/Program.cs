@@ -77,8 +77,13 @@ internal static class Program
 
         var json = new Option<bool>("--json") { Description = "Print the summary as JSON." };
         var summary = new Command("summary", "Print a summary of the branch, without starting the server.") { json };
-        _ = AddRangeSymbols(summary);
-        SetNotImplemented(summary);
+        var (summaryBranch, summaryBase) = AddRangeSymbols(summary);
+        summary.SetAction(parseResult => SummaryCommand.Run(
+            Review.Load(
+                new GitRunner(Directory.GetCurrentDirectory()), parseResult.GetValue(summaryBranch), parseResult.GetValue(summaryBase)),
+            Registry.All,
+            parseResult.GetValue(json),
+            parseResult.InvocationConfiguration.Output));
 
         var check = new Command("check", "Check that the branch is ready for review (exit code 1 if it is not).");
         var (checkBranch, checkBase) = AddRangeSymbols(check);
