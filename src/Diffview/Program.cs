@@ -51,8 +51,9 @@ internal static class Program
 
         var port = new Option<int?>("--port")
         {
-            Description = "Port of the local server.",
+            Description = "Port of the local server, on 127.0.0.1.",
             HelpName = "n",
+            DefaultValueFactory = _ => ServeCommand.DefaultPort,
             // A custom parser rather than a validator: a validator reading the value of a non-numeric
             // token throws instead of reporting a parse error.
             CustomParser = result =>
@@ -71,9 +72,16 @@ internal static class Program
         var noOpen = new Option<bool>("--no-open") { Description = "Do not open the view in the browser." };
         root.Options.Add(port);
         root.Options.Add(noOpen);
-        _ = AddRangeSymbols(root);
+        var (rootBranch, rootBase) = AddRangeSymbols(root);
         SetVersionAction(root);
-        SetNotImplemented(root);
+        root.SetAction(parseResult => ServeCommand.Run(
+            Review.Load(
+                new GitRunner(Directory.GetCurrentDirectory()), parseResult.GetValue(rootBranch), parseResult.GetValue(rootBase)),
+            Registry.All,
+            parseResult.GetValue(port) ?? ServeCommand.DefaultPort,
+            open: !parseResult.GetValue(noOpen),
+            parseResult.InvocationConfiguration.Output,
+            parseResult.InvocationConfiguration.Error));
 
         var json = new Option<bool>("--json") { Description = "Print the summary as JSON." };
         var summary = new Command("summary", "Print a summary of the branch, without starting the server.") { json };
@@ -176,14 +184,6 @@ internal static class Program
     {
         var version = root.Options.OfType<VersionOption>().Single();
         version.Action = new VersionAction();
-    }
-
-    private static void SetNotImplemented(Command command) => command.SetAction(NotImplemented);
-
-    private static int NotImplemented(ParseResult parseResult)
-    {
-        parseResult.InvocationConfiguration.Error.WriteLine("not implemented yet");
-        return ExitCodes.UsageError;
     }
 
     private sealed class VersionAction : System.CommandLine.Invocation.SynchronousCommandLineAction

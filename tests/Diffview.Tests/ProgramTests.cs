@@ -31,19 +31,6 @@ public class ProgramTests
     }
 
     [Theory]
-    [InlineData]
-    [InlineData("feature/x")]
-    [InlineData("feature/x", "--base", "main", "--port", "8080", "--no-open")]
-    public void RecognizedCommandsAreNotImplementedYet(params string[] args)
-    {
-        var (exitCode, output, error) = Run(args);
-
-        Assert.Equal(ExitCodes.UsageError, exitCode);
-        Assert.Empty(output);
-        Assert.Equal("not implemented yet", error.TrimEnd());
-    }
-
-    [Theory]
     [InlineData("--unknown")]
     [InlineData("check", "--unknown")]
     [InlineData("feature/x", "extra")]
@@ -65,7 +52,6 @@ public class ProgramTests
         Assert.Equal(ExitCodes.UsageError, exitCode);
         Assert.Empty(output);
         Assert.Contains("Usage:", error, StringComparison.Ordinal);
-        Assert.DoesNotContain("not implemented yet", error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -76,17 +62,6 @@ public class ProgramTests
 
         Assert.Equal(ExitCodes.UsageError, exitCode);
         Assert.Contains("--port", error, StringComparison.Ordinal);
-        Assert.DoesNotContain("not implemented yet", error, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void DoubleDashReadsASubcommandNameAsABranch()
-    {
-        // --port is only accepted by the default command: `check` after `--` is its branch.
-        var (exitCode, _, error) = Run("--port", "8080", "--", "check");
-
-        Assert.Equal(ExitCodes.UsageError, exitCode);
-        Assert.Equal("not implemented yet", error.TrimEnd());
     }
 
     [Fact]
