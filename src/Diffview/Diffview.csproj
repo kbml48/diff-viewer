@@ -44,6 +44,16 @@
     <EmbeddedResource Include="../../templates/agents-contract.md" LogicalName="Diffview.Templates.agents-contract.md" />
   </ItemGroup>
 
+  <!-- The web view (web/dist, built by `npm run build` in web/), served by Diffview.Server.Frontend. Optional:
+       without web/dist the glob is empty, the .NET build still succeeds and the server says the view is not built. -->
+  <ItemGroup>
+    <EmbeddedResource Include="../../web/dist/**" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <!-- The release workflow sets RequireWebView: a published binary without its view is an error. -->
+  <Target Name="RequireWebView" BeforeTargets="Build" Condition="'$(RequireWebView)' == 'true' And !Exists('../../web/dist/index.html')">
+    <Error Text="web/dist/index.html is missing: run `npm ci` and `npm run build` in web/ before publishing." />
+  </Target>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Diffview.Tests" />
   </ItemGroup>

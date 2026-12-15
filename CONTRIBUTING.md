@@ -69,6 +69,22 @@ scripts/check all       # every contract step, in the contract order
 on the Git repository of the current directory (e.g. `scripts/diffview check`): this repository's
 contract is checked with it rather than with an installed diffview.
 
+## Web view
+
+`web/dist` (`npm run build` in `web/`) is embedded in the diffview binary when it is built: build
+`web/` first, then diffview. A .NET build without `web/dist` still works; its view only says that the
+frontend is not built. `scripts/check build` runs the .NET build before `npm run build`, so the
+binary it produces may embed an older `web/dist`.
+
+To work on the view with live reload, run diffview and Vite side by side:
+
+```sh
+scripts/diffview --no-open <branch>   # the API on http://127.0.0.1:4280
+cd web && npm run dev                 # the view on http://localhost:5173, /api relayed to port 4280
+```
+
+Vite relays `/api` to port 4280 (`web/vite.config.ts`): keep diffview on its default port.
+
 ## Git hooks
 
 `scripts/install-hooks` points `core.hooksPath` at `.githooks/`: the hooks stay versioned, so an

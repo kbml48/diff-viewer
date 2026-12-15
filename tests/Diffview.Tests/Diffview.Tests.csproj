@@ -32,6 +32,10 @@
     <None Include="../../scripts/review-map" Link="scripts/review-map" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../scripts/orchestrator-state" Link="scripts/orchestrator-state" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- A stand-in for web/dist, embedded under the resource names of src/Diffview/Diffview.csproj, for the server tests. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Server/WebDist/**" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Diffview/Diffview.csproj" />
   </ItemGroup>
