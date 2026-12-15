@@ -94,8 +94,19 @@ public sealed class LocalServerTests : IAsyncLifetime
             [("Risk", "b.txt grows"), ("Risk", "c.txt is new")],
             commits[1].GetProperty("trailers").EnumerateArray().Select(trailer => (trailer.GetProperty("key").GetString(), trailer.GetProperty("value").GetString())));
         Assert.Equal(
-            ["b.txt", "c.txt"],
-            commits[1].GetProperty("files").EnumerateArray().Select(file => file.GetProperty("path").GetString()));
+            [("b.txt", 1, 0), ("c.txt", 1, 0)],
+            commits[1].GetProperty("files").EnumerateArray().Select(file => (file.GetProperty("path").GetString(), file.GetProperty("additions").GetInt32(), file.GetProperty("deletions").GetInt32())));
+    }
+
+    // The Host check covers every endpoint, not only /api/summary: a page of another site must not read the commits.
+    [Fact]
+    public async Task CommitsAreNotServedToAForeignHost()
+    {
+        using var response = await GetAsync("/api/commits", $"attacker.example:{_server.Url.Port}");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.DoesNotContain("\"sha\"", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Theory]
