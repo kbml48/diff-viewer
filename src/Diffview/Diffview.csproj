@@ -22,6 +22,11 @@
     <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
   </PropertyGroup>
 
+  <!-- The local server (Diffview.Server) is an ASP.NET Core minimal API, shipped inside the single-file binary. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="LateApexEarlySpeed.Json.Schema" />
     <PackageReference Include="System.CommandLine" />

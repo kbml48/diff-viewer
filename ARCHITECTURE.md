@@ -161,7 +161,7 @@ Invariant 5 also checks that every `Diffview` namespace is covered by one of its
    Test: none (review).
 7. **The server listens on `127.0.0.1` only**, rejects foreign `Host` headers and only serves paths of
    the review (T20, T21).
-   Test: none yet; written with the server (T20, T21).
+   Test: `LocalServerTests` (loopback address, accepted and rejected `Host` headers); paths: written with T21.
 
 ## Criticality map
 
