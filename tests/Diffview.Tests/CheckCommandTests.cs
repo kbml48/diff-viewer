@@ -83,7 +83,7 @@ public class CheckCommandTests
         repo.Commit("Add a file", "Commit of main.");
         repo.CreateBranch("feature");
         repo.WriteFile("b.txt", "b\n");
-        repo.Commit("feat: add another file", "Commit of the branch.");
+        repo.WriteExecutionReport(repo.Commit("feat: add another file", "Commit of the branch."));
 
         var (exitCode, output, error) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
 
@@ -106,7 +106,7 @@ public class CheckCommandTests
         repo.CreateBranch("feature");
         repo.WriteFile(".diffview.yml", ValidConfig.Replace("build: b", "build: b2", StringComparison.Ordinal));
         // The body cites the file, as the flagged-files-cited analysis requires.
-        repo.Commit("chore: change the build command", "Changes .diffview.yml.");
+        repo.WriteExecutionReport(repo.Commit("chore: change the build command", "Changes .diffview.yml."));
 
         var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
 
@@ -211,7 +211,7 @@ public class CheckCommandTests
         repo.Commit("Add a file", "Commit of main.");
         repo.CreateBranch("feature");
         repo.WriteFile("b.txt", "b\n");
-        repo.Commit("feat: add another file", "Commit of the branch.");
+        repo.WriteExecutionReport(repo.Commit("feat: add another file", "Commit of the branch."));
         repo.Git.Run("switch", "main");
         repo.Git.Run("branch", "other");
 
