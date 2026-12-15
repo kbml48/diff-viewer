@@ -111,9 +111,11 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
 - `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose
   dependencies are closed, asks for confirmation and creates its branch from `origin/main` in the
   current checkout, which may be a worktree. For working by hand, without the orchestrator.
-- `/finish`: runs `scripts/check all`, the `reviewer` sub-agent, loops until everything is OK, writes the
-  execution report from `scripts/diffview report --template`, verifies it with `scripts/diffview check`
-  and opens the PR with `Closes #<issue number>`.
+- `/finish`: runs `scripts/check all`, then `scripts/mutation` once per task, before the PR exists
+  (not a contract step: each surviving mutant gets a test or is accepted with a reason in the PR), the
+  `reviewer` sub-agent, loops until everything is OK, writes the execution report from
+  `scripts/diffview report --template`, verifies it with `scripts/diffview check` and opens the PR
+  with `Closes #<issue number>`.
 - `reviewer`: read-only sub-agent for the `code-review` step (file reads, `git log`, `git diff`);
   it only receives the base branch. It runs on `claude-agent/opus` at the default variant, never the
   parent session's `high`: that provider and model must be configured in opencode.

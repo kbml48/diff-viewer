@@ -25,8 +25,8 @@ being expanded as a command.
 4. Implement within the issue scope, in small commits that follow the contract format. Record every
    decision in the issue, a commit message or the PR description. Anything out of scope becomes a new
    issue (no milestone), not part of the branch.
-5. Follow `.opencode/commands/finish.md` from step 1 to step 7: contract steps, `reviewer`
-   sub-agent, execution report, push, PR.
+5. Follow `.opencode/commands/finish.md` from step 1 to step 8: contract steps, mutation,
+   `reviewer` sub-agent, execution report, push, PR.
 6. A permission request (for example editing a control file) waits for the human's answer; in a
    session without a terminal, it is rejected. If it is rejected, do not work around it: stop and
    report it as a blocker.
