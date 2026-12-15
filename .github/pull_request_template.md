@@ -74,8 +74,14 @@ noticed on the way (#n), or "None". -->
 | security-scan   |        |
 | code-review     |        |
 
-<!-- Steps not available yet, the review verdict, and the findings left as is (with the reason).
-Replace `<sha>` below with the full sha of the last commit; keep the `$(git rev-parse …)` form,
+<!-- The review verdict, and the findings left as is (with the reason). -->
+
+<!-- Output of `scripts/diffview check` on the last commit. -->
+
+```text
+```
+
+<!-- Replace `<sha>` below with the full sha of the last commit; keep the `$(git rev-parse …)` form,
 which does not expose a local path. -->
 
 Report: `$(git rev-parse --git-common-dir)/diffview/<sha>.json`
