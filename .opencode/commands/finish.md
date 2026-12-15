@@ -11,7 +11,7 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
 2. Contract steps. Run `scripts/check all`: it runs every step of `.diffview.yml` in the contract
    order and stops at the first failure. If `main:.diffview.yml` defines a step with another
    command, run the `.diffview.yml` commands one by one instead, and leave out the steps marked
-   `skip` or `TODO`. Keep their output out of your context: redirect it, overwriting it at each run,
+   `skip` (a step still `TODO` makes `check` fail: stop and explain it). Keep their output out of your context: redirect it, overwriting it at each run,
    to `> "$(git rev-parse --git-common-dir)/diffview/check-<number>.log" 2>&1` (one log per issue:
    worktrees share that directory; create it if needed). When it passes, read only the exit code;
    when it fails, read only the errors around the last `==> ` line, which names the step being run,
@@ -24,11 +24,14 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
    Never add context about the task. If the verdict is `ko`, or if you choose to fix `minor`
    findings, fix all the findings you address, from that review, in a single commit, then go back
    to step 2 (a new review is required). Never relaunch the review for one finding at a time.
-5. Report. Check that `HEAD` is the commit every step and the review ran on, then write
-   `$(git rev-parse --git-common-dir)/diffview/<sha>.json` (`<sha>` = `git rev-parse HEAD`;
-   create the directory if needed) in the format of contract section 6, with `"agent": "opencode"`
-   and the review verdict summarised in the `code-review` step. Use `diffview report --template`
-   and check with `diffview check` when the `diffview` command exists.
+5. Report. Check that `HEAD` is the commit every step and the review ran on, then write the
+   skeleton with `scripts/diffview report --template > <file>`, where `<file>` is the path it
+   prints on stderr (`$(git rev-parse --git-common-dir)/diffview/<sha>.json`; create the directory
+   if needed). Replace every `TODO` in it: `"agent": "opencode"`, `ok` for each step that passed
+   in the final run, and the review verdict summarised in the `code-review` step. Then run
+   `scripts/diffview check` and keep its output for the PR. Exit code 0 means the branch is ready.
+   Exit code 1 is a failed step: fix what it reports, commit and go back to step 2 (the report of
+   the old commit is stale). Exit code 2 is an environment error: stop and explain it.
 6. Pull request. Push with `git push -u origin HEAD` (never force). Open it with
    `gh pr create --base main --title '<title>' --body-file <file>` (`gh pr create` does not apply the
    template by itself), `<file>` written outside the working tree, e.g.
@@ -44,8 +47,9 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
        (lockfiles and trivial edits may share a row, placed where their files are, with their category);
      - "Review map and volume" contains the rest of that output (the table by category, the volume
        and the unclassified files);
-     - "Verification" gives the result of each step, the steps not available yet, the review
-       verdict and the findings left as is, and ends with the report path, `<sha>` replaced by the full sha
+     - "Verification" gives the result of each step, the review verdict and the findings left
+       as is, the output of `scripts/diffview check` in a code block, and ends with the report path,
+       `<sha>` replaced by the full sha
        (keep the `$(git rev-parse --git-common-dir)` form: no local path in the PR).
 
    If a pull request already exists for the branch (`gh pr view`), push and update its body
