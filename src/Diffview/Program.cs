@@ -112,7 +112,12 @@ internal static class Program
         {
             if (!parseResult.GetValue(schema))
             {
-                return NotImplemented(parseResult);
+                return ReportTemplateCommand.Run(
+                    new GitRunner(Directory.GetCurrentDirectory()),
+                    parseResult.GetValue(reportBranch),
+                    parseResult.GetValue(reportBase),
+                    parseResult.InvocationConfiguration.Output,
+                    parseResult.InvocationConfiguration.Error);
             }
 
             // Printed byte for byte, so that the output can be saved and compared with the published schema.
