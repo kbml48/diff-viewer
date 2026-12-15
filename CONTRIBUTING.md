@@ -65,6 +65,10 @@ scripts/check all       # every contract step, in the contract order
 `web/package-lock.json`. Run a single step with `scripts/check <step>`
 (`format`, `build`, `static-analysis`, `test`, `security-scan`).
 
+`scripts/diffview <arguments>` builds and runs diffview from the sources of the current checkout,
+on the Git repository of the current directory (e.g. `scripts/diffview check`): this repository's
+contract is checked with it rather than with an installed diffview.
+
 ## Git hooks
 
 `scripts/install-hooks` points `core.hooksPath` at `.githooks/`: the hooks stay versioned, so an

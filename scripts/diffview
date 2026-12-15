@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Runs diffview from the sources of this repository, so that its own contract is checked by the
+# diffview of the same commit (dogfooding): `/finish` uses it for `report --template` and `check`.
+#
+# Usage: scripts/diffview <diffview arguments>   e.g. scripts/diffview check
+#
+# Git is read from the current directory, as with an installed diffview: run it from the clone or
+# worktree to review. The build output is only shown when the build fails, on stderr, so that stdout
+# is only diffview's (a report template can be redirected to a file as is). A failed build exits
+# with 2, diffview's environment error code, so that it is never read as a failed `check` (1).
+set -euo pipefail
+
+project="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/src/Diffview"
+
+if ! build_log="$(dotnet build "$project" --nologo --verbosity quiet 2>&1)"; then
+  printf '%s\n' "$build_log" >&2
+  exit 2
+fi
+exec dotnet run --project "$project" --no-build --no-launch-profile -- "$@"
