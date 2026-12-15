@@ -77,8 +77,9 @@ noticed on the way (#n), or "None". -->
 <!-- The review verdict, and the findings left as is (with the reason). -->
 
 <!-- Mutation (`scripts/mutation`, run once by `/finish` before the review): the score, the duration,
-the number of mutants killed by the tests added for it, and each mutant accepted with its reason.
-Or "no C# file of `src/` changed", or the reason Stryker could not run. -->
+the number of mutants killed by the tests added for it (each checked by applying the mutation by
+hand), and each mutant accepted with its reason. Or the script's message when it had nothing to
+mutate or no mutant could be tested, or the reason Stryker could not run. -->
 
 <!-- Output of `scripts/diffview check` on the last commit. -->
 

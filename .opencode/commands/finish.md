@@ -24,16 +24,22 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
 4. Mutation, once per task: after the first passing run of step 2, and only if no pull request
    exists for the branch yet (`gh pr view` fails; a session relaunched after the PR was opened skips
    this step). It is not a contract step: it never goes in the report and is not run again after
-   later commits. Run `scripts/mutation` as is (default base `origin/main`): never choose the files
-   or the tests it measures. Note its duration, redirect its stderr (Stryker logs) to
-   `2> "$(git rev-parse --git-common-dir)/diffview/mutation-<number>.log"`, read only the Markdown
-   it prints on stdout, then delete that log, and only that one.
-   - Exit code 0: for each `Survived` or `NoCoverage` mutant, add a test that fails with that
-     mutation, or accept the mutant with a reason (change not observable, equivalent expression…).
-     Put every added test in a single commit, then go back to step 2 (and on to step 5, not here).
-     Without any added test, go on to step 5.
-   - Non-zero exit code (Stryker could not run): the task is not blocked; note the cause for the
-     PR and go on to step 5.
+   later commits. `<dir>` = `$(git rev-parse --git-common-dir)/diffview` (one file per issue:
+   worktrees share it). Skip this step when `<dir>/mutation-<number>.md` exists: it holds the result
+   of the run already done for this task, even after your context was compacted or the session
+   restarted. Otherwise run `git fetch origin main`, then `scripts/mutation` as is (default base
+   `origin/main`): never choose the files or the tests it measures. Note its duration, send its
+   stdout to `<dir>/mutation-<number>.md` and its stderr (Stryker logs) to
+   `<dir>/mutation-<number>.log`, and read only the Markdown of the `.md` file.
+   - Exit code 0: delete the log. For each `Survived` or `NoCoverage` mutant, either add a test and
+     check that it fails with that mutation applied by hand (revert it afterwards), or accept the
+     mutant with a reason (change not observable, equivalent expression…). Put every added test in
+     a single commit, then go back to step 2 (and on to step 5, not here). Without any added test,
+     go on to step 5.
+   - Non-zero exit code (Stryker could not run): the task is not blocked. Read only the end of the
+     log for the cause, write it at the end of the `.md` file, delete the log and go on to step 5.
+
+   Delete `<dir>/mutation-<number>.md` once the PR is opened (step 7), or when you stop on a blocker.
 5. Review. Launch the `reviewer` subagent with only this message: `Base branch: main`.
    Never add context about the task. If the verdict is `ko`, or if you choose to fix `minor`
    findings, fix all the findings you address, from that review, in a single commit, then go back
@@ -72,9 +78,10 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
      - "Review map and volume" contains the rest of that output (the table by category, the volume
        and the unclassified files);
      - "Verification" gives the result of each step, the review verdict and the findings left
-       as is, the mutation result of step 4 (score, duration, mutants killed by the added tests,
-       mutants accepted with their reason; or "no C# file of `src/` changed", or the cause of the
-       Stryker failure), the output of `scripts/diffview check` in a code block, and ends with the report path,
+       as is, the mutation result of step 4, from `mutation-<number>.md` (score, duration, mutants
+       killed by the added tests, mutants accepted with their reason; or the script's message when
+       it had nothing to mutate or no mutant could be tested, or the cause of the Stryker failure),
+       the output of `scripts/diffview check` in a code block, and ends with the report path,
        `<sha>` replaced by the full sha
        (keep the `$(git rev-parse --git-common-dir)` form: no local path in the PR).
 
