@@ -27,9 +27,10 @@
   <ItemGroup>
     <None Include="../../.diffview.yml" Link=".diffview.yml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- The review map tests run the script on temporary repositories. -->
+  <!-- The script tests run the scripts on temporary repositories. -->
   <ItemGroup>
     <None Include="../../scripts/review-map" Link="scripts/review-map" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../scripts/orchestrator-state" Link="scripts/orchestrator-state" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/Diffview/Diffview.csproj" />
