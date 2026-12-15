@@ -93,8 +93,9 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   branch so that the issue becomes a candidate again (starting it again unblocks it).
   It requires [herdr-core](https://github.com/herdrdev/herdr-core) (`hc`, installation:
   <https://herdr.dev/core>; checked with hc 0.1.23 and opencode v2.5.1), whose login shell `PATH`
-  contains `opencode`. The Herdr app (desktop or phone, connected to the machine over SSH) is the
-  dashboard of the task sessions.
+  contains `opencode`; when it is not running, start it with `hc server start` from such a shell.
+  The Herdr app (desktop or phone, connected to the machine over SSH) is the dashboard of the task
+  sessions.
 - Task session (`/task <issue number>`): an opencode TUI that the orchestrator starts in the
   worktree, as the herdr-core terminal `<task>` running the opencode session `ses_<task>`, where
   `<task>` is `<repo>-<hash>-task-<n>`, `<hash>` coming from the clone's path (rule in
@@ -103,7 +104,8 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   `main`, and resolves conflicts by merging `origin/main`: a rebase would need a force push. Such a
   PR can only be squash-merged. The human can open it from the Herdr app at any time, read it and
   write in it: the orchestrator only types into an idle session, and waits until the human has sent
-  or cleared an unfinished draft. A permission request (control files) waits for the human's
+  or cleared an unfinished draft, except in a `done` or `error` session: it restarts it, and a draft
+  typed there is lost. A permission request (control files) waits for the human's
   answer: the orchestrator comments on the issue and waits. A rejected request stops the task as
   blocked.
 - `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose

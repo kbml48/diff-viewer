@@ -75,8 +75,14 @@ public sealed class OrchestratorStateScriptTests : IDisposable
 #pragma warning disable CA5350
         var hash = Convert.ToHexStringLower(SHA1.HashData(Encoding.UTF8.GetBytes(root)))[..6];
 #pragma warning restore CA5350
+        // Watches of issue 7 by this clone and by another clone of the same folder name (another
+        // hash): each clone only counts its own, which `watch-pr-<n>` could not tell apart.
+        using var watch = StartNamedProcess($"watch-pr-repo-{hash}-task-7");
+        using var otherWatch = StartNamedProcess("watch-pr-repo-000000-task-7");
 
         var (exitCode, output) = RunState(root);
+        watch.Kill(entireProcessTree: true);
+        otherWatch.Kill(entireProcessTree: true);
 
         Assert.True(exitCode == 0, output);
         Assert.Equal(
@@ -87,7 +93,7 @@ public sealed class OrchestratorStateScriptTests : IDisposable
             slots: 2 of 3
             issue #7 own branch=feat/7-thing dir={ownDir}
               task=repo-{hash}-task-7 session=live/idle running=no listened=no
-              pr=OPEN u22 watched=no
+              pr=OPEN u22 watched=yes
               blocked=yes relaunches=checks en échec
               last-comment=Orchestrateur : tâche bloquée (démarrage impossible).
             issue #8 not-own branch=fix/8-other dir=-
@@ -128,6 +134,18 @@ public sealed class OrchestratorStateScriptTests : IDisposable
     // The test project copies scripts/orchestrator-state next to its binaries (Diffview.Tests.csproj).
     private static void SkipOnWindows() =>
         Assert.SkipWhen(OperatingSystem.IsWindows(), "The orchestrator does not run on Windows (herdr-core).");
+
+    // A background command named as the orchestrator names it: the last word of its command line.
+    private static Process StartNamedProcess(string name)
+    {
+        var startInfo = new ProcessStartInfo("bash") { UseShellExecute = false };
+        // `; true`: a lone command would replace bash (exec), and its command line with it.
+        foreach (var argument in new[] { "-c", "sleep 60; true", name })
+        {
+            startInfo.ArgumentList.Add(argument);
+        }
+        return Process.Start(startInfo)!;
+    }
 
     private (int ExitCode, string Output) RunState(string directory)
     {
