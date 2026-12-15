@@ -43,9 +43,10 @@ internal sealed class ContractAnalysis : IAnalysis
     // A step skipped by a valid configuration stays skipped even if the report lists it: the base decides.
     private static ContractStep Step(string name, ConfigReadResult config, ExecutionReport? report)
     {
-        var skipReason = config.Config?.Steps.FirstOrDefault(step => step.Name == name)?.SkipReason;
-        if (skipReason is not null)
+        if (!config.RequiredSteps.Contains(name))
         {
+            // Only a valid configuration skips a step.
+            var skipReason = config.Config!.Steps.First(step => step.Name == name).SkipReason;
             return new(name, ContractStepStatus.Skip, skipReason, null, null, null, null);
         }
         var reported = report?.Steps.FirstOrDefault(step => step.Name == name);
@@ -54,6 +55,7 @@ internal sealed class ContractAnalysis : IAnalysis
             : new(name, ContractStepStatus.Ok, null, reported.Command, reported.DurationMs, reported.Log, reported.Summary);
     }
 
+    // No Finding.Path, which is a Git path: the report lives in the Git common directory, not in the repository.
     private static Finding Failure(string cause) => new(Severity.Failure, $"{NotMet}: {cause}");
 }
 

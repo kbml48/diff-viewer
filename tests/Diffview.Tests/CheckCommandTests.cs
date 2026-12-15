@@ -118,6 +118,22 @@ public class CheckCommandTests
     }
 
     [Fact]
+    public void RealProcessFailsWithoutAnExecutionReport()
+    {
+        using var repo = new TestRepo();
+        repo.WriteFile(".diffview.yml", ValidConfig);
+        repo.Commit("Add the configuration", "Commit of main.");
+        repo.CreateBranch("feature");
+        repo.WriteFile("b.txt", "b\n");
+        var tip = repo.Commit("feat: add another file", "Commit of the branch.");
+
+        var (exitCode, output, _) = RunDiffview(repo.RepositoryPath, ["check"], repo.IsolatedEnvironment);
+
+        Assert.Equal(ExitCodes.CheckFailed, exitCode);
+        Assert.Contains($"FAILURE [contract] contract not met: no execution report for the tip {tip}", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void RealProcessFailsOnAnUncitedFlaggedFile()
     {
         using var repo = new TestRepo();
