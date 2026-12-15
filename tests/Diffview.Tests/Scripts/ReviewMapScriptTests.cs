@@ -198,7 +198,7 @@ public sealed class ReviewMapScriptTests : IDisposable
 
     // On Windows, `bash` alone can resolve to the WSL launcher of System32: use the bash of Git for
     // Windows, whose exec path is <root>/mingw64/libexec/git-core and whose bash is <root>/bin/bash.exe.
-    private static string BashPath()
+    internal static string BashPath()
     {
         if (!OperatingSystem.IsWindows())
         {
