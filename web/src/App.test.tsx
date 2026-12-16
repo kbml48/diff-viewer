@@ -36,7 +36,7 @@ const summary: Summary = {
     file("Dockerfile", "added"),
     file("AGENTS.md"),
     file("package.json"),
-    file("README.md", "deleted"),
+    { ...file("README.md", "deleted"), isBinary: true },
   ],
   analyses: [
     {
@@ -153,14 +153,17 @@ describe("App", () => {
         .getAllByRole("button")
         .map((f) => f.textContent),
     ).toEqual([
-      "MAGENTS.md+3 −1Strong warning",
-      "ADockerfile+3 −1Failure",
-      "Mpackage.json+3 −1Warning",
-      "Msrc/a.ts+3 −1",
-      "DREADME.md+3 −1",
+      "Mmodified AGENTS.md+3 −1Strong warning",
+      "Aadded Dockerfile+3 −1Failure",
+      "Mmodified package.json+3 −1Warning",
+      "Mmodified src/a.ts+3 −1",
+      "Ddeleted README.mdbinary",
     ]);
     expect(within(list).getByText("Failure")).toHaveClass("alert--failure");
-    expect(screen.getByTitle("added")).toHaveTextContent("A");
+    expect(screen.getByTitle("added")).toHaveAttribute("aria-hidden", "true");
+    expect(
+      within(list).getByRole("button", { name: /^added\s*Dockerfile/ }),
+    ).toBeInTheDocument();
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "Strong warning: AGENTS.md",
       "Failure: Dockerfile",

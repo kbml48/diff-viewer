@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   SEVERITIES,
+  type ChangeStatus,
   type ChangedFile,
   type Finding,
   type Severity,
@@ -43,7 +44,7 @@ function filesOf(summary: Summary, alerts: Finding[]): ListedFile[] {
     .sort((a, b) => rankOf(a) - rankOf(b));
 }
 
-const STATUS_LETTERS = {
+const STATUS_LETTERS: Record<ChangeStatus, string> = {
   added: "A",
   modified: "M",
   deleted: "D",
@@ -113,12 +114,16 @@ export function Review({ summary }: { summary: Summary }) {
                         setSelected(file.path);
                       }}
                     >
-                      <abbr title={file.status}>
+                      {/* The letter is for the eye; screen readers get the word. */}
+                      <abbr title={file.status} aria-hidden="true">
                         {STATUS_LETTERS[file.status]}
                       </abbr>
+                      <span className="sr-only">{file.status} </span>
                       <code>{file.path}</code>
                       <span>
-                        +{file.additions} −{file.deletions}
+                        {file.isBinary
+                          ? "binary"
+                          : `+${String(file.additions)} −${String(file.deletions)}`}
                       </span>
                       {file.flag && (
                         <small className={`alert--${file.flag}`}>

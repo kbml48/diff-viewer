@@ -17,6 +17,15 @@ code,
   overflow-wrap: anywhere;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .content {
   padding: 0 1rem;
 }
@@ -80,7 +89,7 @@ code,
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(14rem, 22rem) 1fr;
+  grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr); /* long diff lines must not widen the page */
   align-items: start;
 }
 
