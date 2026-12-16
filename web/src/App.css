@@ -1,0 +1,82 @@
+/* Neutral slate page: colour is kept for what needs the reviewer's eye (verdict, volume, alerts). */
+:root {
+  --ink: #1c2433;
+  --line: #d3d9e2;
+  --strong: #8f1d4f; /* control files: louder than a failure */
+  --fail: #b42318;
+  --warn: #8a5300;
+  font:
+    15px/1.5 system-ui,
+    sans-serif;
+  color: var(--ink);
+}
+
+body {
+  margin: 0;
+}
+
+code,
+.ref {
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.content {
+  padding: 0 1rem;
+}
+
+.banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.5rem;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.banner h1 {
+  font-size: 1.1rem;
+  font-weight: 400;
+}
+
+.verdict {
+  padding: 0 0.75rem;
+  color: #fff;
+  font-weight: 700;
+  background: var(--fail);
+}
+
+.verdict--pass {
+  background: #1d6b3a;
+}
+
+.volume--orange,
+.alert--warning {
+  color: var(--warn);
+}
+
+.volume--red,
+.alert--failure {
+  color: var(--fail);
+}
+
+.alerts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.alert {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  padding: 0.3rem 1rem;
+  border-left: 4px solid;
+}
+
+.alert--strongWarning {
+  border-left-width: 10px;
+  color: var(--strong);
+  background: #fbe8f0;
+  font-weight: 600;
+}
