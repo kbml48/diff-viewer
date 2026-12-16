@@ -1,0 +1,113 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import type { Commit } from "./api/types.ts";
+import { CommitList, FileCommits } from "./Commits.tsx";
+
+// Oldest first, as the API sends them.
+const commits: Commit[] = [
+  {
+    sha: "1111111111aaaa",
+    title: "feat(web): add the list",
+    body: "Why the list.\n\nSecond paragraph.",
+    trailers: [
+      { key: "Co-authored-by", value: "someone" },
+      { key: "Risk", value: "web/src/a.ts is untested" },
+    ],
+    files: [
+      { path: "web/src/a.ts", additions: 12, deletions: 3 },
+      { path: "README.md", additions: 1, deletions: 0 },
+    ],
+  },
+  {
+    sha: "2222222222bbbb",
+    title: "fix: <b>escape</b> the title",
+    body: "",
+    trailers: [],
+    files: [{ path: "web/src/a.ts", additions: 2, deletions: 2 }],
+  },
+];
+
+describe("CommitList", () => {
+  it("lists the commits in the API order with title, body and trailers", () => {
+    render(<CommitList commits={commits} onOpenFile={vi.fn()} />);
+
+    const items = within(screen.getByRole("list", { name: "Commits" }))
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(items).toEqual([
+      "11111111 feat(web): add the list",
+      "22222222 fix: <b>escape</b> the title",
+    ]);
+    expect(screen.getByText(/Why the list\./)).toHaveTextContent(
+      "Why the list. Second paragraph.",
+    );
+    expect(screen.getByText("someone")).toBeInTheDocument();
+  });
+
+  it("highlights the Risk trailers only", () => {
+    render(<CommitList commits={commits} onOpenFile={vi.fn()} />);
+
+    expect(
+      screen.getByText("web/src/a.ts is untested").parentElement,
+    ).toHaveClass("trailer--risk");
+    expect(screen.getByText("someone").parentElement).not.toHaveClass(
+      "trailer--risk",
+    );
+  });
+
+  it("renders messages as text, never as HTML", () => {
+    const { container } = render(
+      <CommitList commits={commits} onOpenFile={vi.fn()} />,
+    );
+
+    expect(container.querySelector("b")).toBeNull();
+  });
+
+  it("opens a touched file when it is clicked", () => {
+    const onOpenFile = vi.fn();
+    render(<CommitList commits={commits} onOpenFile={onOpenFile} />);
+
+    screen.getByRole("button", { name: "README.md +1 −0" }).click();
+
+    expect(onOpenFile).toHaveBeenCalledExactlyOnceWith("README.md");
+  });
+
+  it("says when the branch has no commits", () => {
+    render(<CommitList commits={[]} onOpenFile={vi.fn()} />);
+
+    expect(screen.getByText("No commits on this branch.")).toBeInTheDocument();
+  });
+});
+
+describe("FileCommits", () => {
+  it("lists the commits that touch the file, oldest first", () => {
+    render(<FileCommits commits={commits} path="web/src/a.ts" />);
+
+    const section = screen.getByRole("region", {
+      name: "Commits touching web/src/a.ts",
+    });
+    expect(
+      within(section)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "11111111 feat(web): add the list",
+      "22222222 fix: <b>escape</b> the title",
+    ]);
+  });
+
+  it("leaves out the commits that do not touch the file", () => {
+    render(<FileCommits commits={commits} path="README.md" />);
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(1);
+    expect(screen.queryByText(/escape/)).toBeNull();
+  });
+
+  it("says when no commit touches the file", () => {
+    render(<FileCommits commits={commits} path="other.ts" />);
+
+    expect(
+      screen.getByText("No commit of the branch touches this file."),
+    ).toBeInTheDocument();
+  });
+});
