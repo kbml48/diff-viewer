@@ -12,6 +12,16 @@ internal static partial class UnifiedDiffParser
     [GeneratedRegex(@"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")]
     private static partial Regex HunkHeader();
 
+    // The header lines Git prints before the hunks of a file section with the options of FileDiffReader
+    // (-M without copy or break detection, no --binary, --submodule=short). The file is already known from
+    // the range: they are skipped. Any other line outside a hunk (e.g. "GIT binary patch", "Submodule ...")
+    // throws rather than being ignored: dropping it would show a change as an empty diff.
+    private static readonly string[] _headerPrefixes =
+    [
+        "diff --git ", "index ", "old mode ", "new mode ", "deleted file mode ", "new file mode ",
+        "similarity index ", "rename from ", "rename to ", "--- ", "+++ ",
+    ];
+
     public static FileDiff Parse(string output)
     {
         var lines = output.Split('\n');
@@ -31,12 +41,10 @@ internal static partial class UnifiedDiffParser
             {
                 isBinary = true;
             }
-            else if (line.StartsWith('\\'))
+            else if (!_headerPrefixes.Any(prefix => line.StartsWith(prefix, StringComparison.Ordinal)))
             {
-                throw Unexpected($"'{line}' outside a hunk");
+                throw Unexpected($"line '{line}' outside a hunk");
             }
-            // Any other line is a file header line (diff --git, index, mode, rename, ---, +++): the file is
-            // already known from the range, so they are skipped.
         }
         return new FileDiff(isBinary, hunks);
     }

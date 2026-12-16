@@ -68,7 +68,24 @@ public sealed class UnifiedDiffParserTests
             diff.Hunks.SelectMany(hunk => hunk.Lines));
     }
 
+    // The header lines of a rename with a mode change, and of an added file, are skipped.
+    [Fact]
+    public void FileHeaderLinesAreSkipped()
+    {
+        var diff = UnifiedDiffParser.Parse(Output(
+            "diff --git a/old b/new", "old mode 100644", "new mode 100755", "similarity index 100%", "rename from old", "rename to new",
+            "diff --git a/added b/added", "new file mode 100644", "index 0000000..1111111", "--- /dev/null", "+++ b/added",
+            "diff --git a/gone b/gone", "deleted file mode 100644"));
+
+        Assert.False(diff.IsBinary);
+        Assert.Empty(diff.Hunks);
+    }
+
+    // An unknown line outside a hunk (FileDiffReader never asks for it) would otherwise hide a change.
     [Theory]
+    [InlineData("diff --git a/i.png b/i.png\nGIT binary patch\nliteral 4\n")]
+    [InlineData("Submodule lib 0000000...1111111 (new submodule)\n")]
+    [InlineData("copy from a\n")]
     [InlineData("@@ -1,2 +1,2 @@\n context\n")]
     [InlineData("@@ -1 +1 @@\n+new\n+extra\n")]
     [InlineData("@@ nonsense @@\n")]
