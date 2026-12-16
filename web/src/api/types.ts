@@ -75,3 +75,28 @@ export interface CommitFile {
   additions: number;
   deletions: number;
 }
+
+export const DIFF_LINE_KINDS = ["context", "addition", "deletion"] as const;
+export type DiffLineKind = (typeof DIFF_LINE_KINDS)[number];
+
+// /api/diff?path=<path>: the hunks of one changed file
+export interface FileDiff {
+  path: string;
+  oldPath: string | null;
+  status: ChangeStatus;
+  isBinary: boolean;
+  hunks: Hunk[]; // empty for a binary file, a pure rename or a mode change
+}
+
+export interface Hunk {
+  header: string; // the whole "@@ -a,b +c,d @@ <section>" line
+  lines: DiffLine[];
+}
+
+export interface DiffLine {
+  kind: DiffLineKind;
+  oldNumber: number | null; // null for an addition
+  newNumber: number | null; // null for a deletion
+  text: string; // without the +/-/space prefix
+  noNewlineAtEnd: boolean;
+}

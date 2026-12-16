@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   SEVERITIES,
   type ChangeStatus,
@@ -8,6 +8,7 @@ import {
   type Summary,
 } from "./api/types.ts";
 import { Contract } from "./Contract.tsx";
+import { Diff } from "./Diff.tsx";
 import { Tabs } from "./Tabs.tsx";
 
 const SEVERITY_LABELS: Record<Severity, string> = {
@@ -62,14 +63,42 @@ function volumeOf(summary: Summary): { volume: number; band: string } | null {
     : null;
 }
 
+const fileInUrl = () => new URLSearchParams(window.location.search).get("file");
+
 // The screens of SPEC-V1.md: the banner, the alerts, then the files beside the tabs. Below 768 px,
 // the CSS swaps the list for the picker.
 export function Review({ summary }: { summary: Summary }) {
   const alerts = alertsOf(summary);
   const volume = volumeOf(summary);
   const files = filesOf(summary, alerts);
-  // Shared by the list, the picker and the Diff tab; the first file listed is the most urgent one.
-  const [selected, setSelected] = useState(files[0]?.path ?? null);
+  // The file asked for by the URL (?file=<path>), so that a link opens it and the browser's Back button
+  // returns to the previous one. Shared by the list, the picker and the Diff tab; a path outside the
+  // review falls back to the first file listed, the most urgent one.
+  const [requested, setRequested] = useState(fileInUrl);
+  useEffect(() => {
+    const onPopState = () => {
+      setRequested(fileInUrl());
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, []);
+  const found = files.findIndex(({ path }) => path === requested);
+  const index = Math.max(found, 0);
+  const selected = files[index]?.path ?? null;
+  const setSelected = (path: string) => {
+    if (path === selected) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set("file", path);
+    window.history.pushState(null, "", url);
+    setRequested(path);
+  };
+  const goTo = (file: ListedFile | undefined) =>
+    file &&
+    (() => {
+      setSelected(file.path);
+    });
 
   return (
     <>
@@ -162,7 +191,14 @@ export function Review({ summary }: { summary: Summary }) {
               {
                 id: "diff",
                 label: "Diff",
-                content: selected && <h2 className="ref">{selected}</h2>,
+                content: selected && (
+                  <Diff
+                    key={selected}
+                    path={selected}
+                    onPreviousFile={goTo(files[index - 1])}
+                    onNextFile={goTo(files[index + 1])}
+                  />
+                ),
               },
               { id: "commits", label: "Commits", content: null },
               {
