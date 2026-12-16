@@ -212,6 +212,41 @@ code,
   color: var(--fail);
 }
 
+.diff-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.diff {
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: 0.875rem;
+  white-space: pre-wrap; /* keeps the indentation, wraps long lines instead of widening the page */
+  overflow-wrap: anywhere;
+}
+
+.diff .number {
+  padding: 0 0.5rem;
+  text-align: right;
+}
+
+.diff .number,
+.diff .hunk {
+  color: #5b6577;
+  background: #eef2f7;
+}
+
+.line--addition {
+  background: #e6f4ea;
+}
+
+.line--deletion {
+  background: #fdecea;
+}
+
 @media (max-width: 767.98px) {
   .workspace {
     display: block;

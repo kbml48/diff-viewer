@@ -65,14 +65,22 @@ function serve(response: Response) {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
 }
 
+// /api/diff answers the same binary diff for every file: the Diff tests cover its content.
 async function renderLoaded(body: Summary) {
-  serve(Response.json(body));
+  const diff = { isBinary: true, hunks: [] };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) =>
+      Promise.resolve(Response.json(url === "/api/summary" ? body : diff)),
+    ),
+  );
   render(<App />);
   return screen.findByRole("banner");
 }
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("App", () => {
@@ -203,6 +211,35 @@ describe("App", () => {
 
     fireEvent.change(picker, { target: { value: "src/a.ts" } });
     expect(within(diff).getByRole("heading")).toHaveTextContent("src/a.ts");
+  });
+
+  it("reflects the selected file in the URL and follows the Back button", async () => {
+    window.history.replaceState(null, "", "/?file=src%2Fa.ts");
+    await renderLoaded(summary);
+    const diff = screen.getByRole("tabpanel", { name: "Diff" });
+
+    expect(within(diff).getByRole("heading")).toHaveTextContent("src/a.ts");
+    fireEvent.click(screen.getByRole("button", { name: /README\.md/ }));
+    expect(window.location.search).toBe("?file=README.md");
+    window.history.back();
+    const back = await within(diff).findByRole("heading", { name: "src/a.ts" });
+    expect(back).toBeInTheDocument();
+  });
+
+  it("moves between the files of the list and ignores a URL outside the review", async () => {
+    window.history.replaceState(null, "", "/?file=elsewhere.ts");
+    await renderLoaded(summary);
+    const picker = screen.getByRole("combobox", { name: "File" });
+    const button = (name: RegExp) => screen.getByRole("button", { name });
+
+    expect(picker).toHaveValue("AGENTS.md");
+    expect(button(/Previous file/)).toBeDisabled();
+    fireEvent.click(button(/Next file/));
+    fireEvent.keyDown(document.body, { key: "]" });
+    fireEvent.keyDown(document.body, { key: "[" });
+    expect(picker).toHaveValue("Dockerfile");
+    fireEvent.change(picker, { target: { value: "README.md" } });
+    expect(button(/Next file/)).toBeDisabled();
   });
 
   it("says when no file changed", async () => {
