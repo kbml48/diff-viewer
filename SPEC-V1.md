@@ -240,7 +240,13 @@ mélange de natures de changement. En 🟠/🔴 : suggestion de découpage (par 
   remplace la section si elle existe déjà, ne touche jamais au reste du fichier.
 - Ajoute dans **`CLAUDE.md`** une seule ligne de renvoi vers `AGENTS.md` (une seule source de vérité).
 
-## Questions ouvertes
+## Écrans de la vue web
 
-Aucune bloquante pour la V1. Points à préciser pendant l'implémentation :
-- écrans exacts de la vue web (desktop et mobile).
+Une seule page, qui ne calcule rien : verdict, sévérités et constats viennent de `/api/summary`.
+
+- **Bandeau** : branche vs base, verdict, volume.
+- **Alertes**, par sévérité : fichiers de contrôle en premier (style fort), puis échecs (contrat, lisibilité,
+  volume 🔴, configuration), puis points critiques et volume 🟠. Les constats informatifs n'y figurent pas.
+- **À gauche, la liste des fichiers** (statut, lignes ajoutées et supprimées), fichiers signalés en tête.
+- **Au centre, les onglets Diff | Commits | Contrat** ; diff unifié par défaut, avec bascule vers le split.
+- **Mobile (< 768 px)** : mêmes onglets, sélecteur de fichier à la place de la liste, diff unifié seulement.
