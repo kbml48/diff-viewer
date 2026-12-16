@@ -4,6 +4,7 @@ import {
   type Severity,
   type Summary,
 } from "./api/types.ts";
+import { Contract } from "./Contract.tsx";
 
 const SEVERITY_LABELS: Record<Severity, string> = {
   strongWarning: "Strong warning",
@@ -33,7 +34,8 @@ function volumeOf(summary: Summary): { volume: number; band: string } | null {
     : null;
 }
 
-// The banner and the alerts of the screens of SPEC-V1.md; the file list and the tabs come below them.
+// The banner and the alerts of the screens of SPEC-V1.md; the file list and the tabs come below them. Until
+// the tabs exist (#170), the contract view is shown below the alerts.
 export function Review({ summary }: { summary: Summary }) {
   const alerts = alertsOf(summary);
   const volume = volumeOf(summary);
@@ -67,6 +69,7 @@ export function Review({ summary }: { summary: Summary }) {
             ))}
           </ul>
         )}
+        <Contract summary={summary} />
       </main>
     </>
   );
