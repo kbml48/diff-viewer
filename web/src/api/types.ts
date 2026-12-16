@@ -1,6 +1,5 @@
-// The JSON responses of the diffview server, mirroring the DTOs of Diffview.Output (ARCHITECTURE.md,
-// "Server / web boundary"); each later view adds the types of the endpoint it reads.
-// Each union is derived from an `as const` array in the order of its C# enum.
+// The JSON of the diffview server, mirroring the DTOs of Diffview.Output; each view adds the types of the
+// endpoint it reads. Each union comes from an `as const` array in the order of its C# enum.
 
 export const VERDICTS = ["pass", "fail"] as const;
 export type Verdict = (typeof VERDICTS)[number];

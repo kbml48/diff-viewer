@@ -1,14 +1,10 @@
 /* Neutral slate page: colour is kept for what needs the reviewer's eye (verdict, volume, alerts). */
 :root {
-  --ink: #1c2433;
-  --line: #d3d9e2;
   --strong: #8f1d4f; /* control files: louder than a failure */
   --fail: #b42318;
   --warn: #8a5300;
-  font:
-    15px/1.5 system-ui,
-    sans-serif;
-  color: var(--ink);
+  font: 15px/1.5 system-ui;
+  color: #1c2433;
 }
 
 body {
@@ -31,7 +27,7 @@ code,
   align-items: center;
   gap: 0 1.5rem;
   padding: 0.5rem 1rem;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid #d3d9e2;
 }
 
 .banner h1 {

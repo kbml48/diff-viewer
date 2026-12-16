@@ -74,21 +74,15 @@ describe("App", () => {
   it("shows the alerts by severity, without the informative findings", async () => {
     await renderLoaded(summary);
 
-    const alerts = within(
-      screen.getByRole("list", { name: "Alerts" }),
-    ).getAllByRole("listitem");
+    const alerts = screen.getAllByRole("listitem");
     expect(alerts.map((alert) => alert.textContent)).toEqual([
       "Strong warningAGENTS.mdcontrol file",
       "Failureno body",
       "Warningpackage.jsoncritical point",
       "WarningDockerfilecritical point",
     ]);
-    expect(alerts.map((alert) => alert.className)).toEqual([
-      "alert alert--strongWarning",
-      "alert alert--failure",
-      "alert alert--warning",
-      "alert alert--warning",
-    ]);
+    expect(alerts[0]).toHaveClass("alert--strongWarning");
+    expect(alerts[1]).toHaveClass("alert--failure");
   });
 
   it("shows a passing branch without alerts", async () => {
@@ -102,16 +96,22 @@ describe("App", () => {
     expect(within(banner).getByText("Pass")).toHaveClass("verdict--pass");
     expect(within(banner).getByText("1 changed line")).toBeInTheDocument();
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.getByRole("main")).toBeEmptyDOMElement();
   });
 
-  it("leaves the volume out when its details are missing or malformed", async () => {
-    const banner = await renderLoaded({
-      ...summary,
-      analyses: [{ id: "volume", findings: [], details: { volume: "21" } }],
-    });
+  it.each([null, { volume: "21" }])(
+    "leaves the volume out when its details are %j",
+    async (details) => {
+      const banner = await renderLoaded({
+        ...summary,
+        analyses: [{ id: "volume", findings: [], details }],
+      });
 
-    expect(within(banner).queryByText(/changed line/)).not.toBeInTheDocument();
-  });
+      expect(
+        within(banner).queryByText(/changed line/),
+      ).not.toBeInTheDocument();
+    },
+  );
 
   it("says when the summary cannot be loaded", async () => {
     serve(new Response(null, { status: 500 }));

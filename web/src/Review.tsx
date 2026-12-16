@@ -33,14 +33,13 @@ function volumeOf(summary: Summary): { volume: number; band: string } | null {
     : null;
 }
 
-// The top of the page (SPEC-V1.md, "Écrans de la vue web"): banner, then alerts. The file list and the
-// Diff | Commits | Contract tabs come below them.
+// The banner and the alerts of the screens of SPEC-V1.md; the file list and the tabs come below them.
 export function Review({ summary }: { summary: Summary }) {
   const alerts = alertsOf(summary);
   const volume = volumeOf(summary);
 
   return (
-    <div className="review">
+    <>
       <header className="banner">
         <h1>
           <span className="ref">{summary.range.branch}</span> vs{" "}
@@ -56,17 +55,19 @@ export function Review({ summary }: { summary: Summary }) {
         )}
       </header>
 
-      {alerts.length > 0 && (
-        <ul className="alerts" aria-label="Alerts">
-          {alerts.map((alert, index) => (
-            <li key={index} className={`alert alert--${alert.severity}`}>
-              <strong>{SEVERITY_LABELS[alert.severity]}</strong>
-              {alert.path && <code>{alert.path}</code>}
-              <span>{alert.message}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
+      <main>
+        {alerts.length > 0 && (
+          <ul className="alerts" aria-label="Alerts">
+            {alerts.map((alert, index) => (
+              <li key={index} className={`alert alert--${alert.severity}`}>
+                <strong>{SEVERITY_LABELS[alert.severity]}</strong>
+                {alert.path && <code>{alert.path}</code>}
+                <span>{alert.message}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </main>
+    </>
   );
 }

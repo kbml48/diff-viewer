@@ -43,7 +43,7 @@ All model types are immutable records with `IReadOnlyList` collections; analyses
 | `IAnalysis` | `Diffview.Model` (T6) | `Id` (stable kebab-case, e.g. `volume`, used in JSON) and `AnalysisResult Run(Review review)`. |
 | `AnalysisResult` | `Diffview.Model` (T6) | `Id`, `Findings`, `Details` (analysis-specific record serialised as is in JSON, null if none). |
 | `Finding` | `Diffview.Model` (T6) | `Severity`, `Message` (one line, for humans), `Path` (optional, Git path). |
-| `Severity` | `Diffview.Model` (T6) | Display order of findings: `StrongWarning` (control files), `Failure` (fails `check`), `Warning` (critical points, volume 🟠), `Info`. Critical points also head the file list of the web view (T24). |
+| `Severity` | `Diffview.Model` (T6) | Display order of findings: `StrongWarning` (control files), `Failure` (fails `check`), `Warning` (critical points, volume 🟠), `Info`. Critical points also head the file list of the web view (#170). |
 | `Verdict` | `Diffview.Model` (T6) | `Pass` or `Fail` (`pass` / `fail` in JSON); `Fail` if and only if a `Failure` exists, computed by `Verdicts.From(results)` (an enum has no static method). |
 | `DiffviewConfig` | `Diffview.Configuration` (T12) | `.diffview.yml` read at `BaseSha`: `Version` (1), `Steps` (`Name`, `Command` or `SkipReason`), `RequiredSteps` (steps not skipped, plus `code-review`; all six if invalid). Reading returns the config or a list of errors, never throws. |
 | `ExecutionReport` | `Diffview.Report` (T14, T15) | The agent's report, validated by `report.schema.json` (T13): `Diffview` (1), `Sha`, `Base`, `Agent`, `Steps` (`Name`, `Status`, optional `Command`, `DurationMs`, `Log`, `Summary`). Read from `<GitCommonDir>/diffview/<BranchSha>.json`. |
