@@ -35,11 +35,11 @@ describe("CommitList", () => {
       .getAllByRole("heading", { level: 3 })
       .map((heading) => heading.textContent);
     expect(items).toEqual([
-      "11111111 feat(web): add the list",
-      "22222222 fix: <b>escape</b> the title",
+      "1111111 feat(web): add the list",
+      "2222222 fix: <b>escape</b> the title",
     ]);
-    expect(screen.getByText(/Why the list\./)).toHaveTextContent(
-      "Why the list. Second paragraph.",
+    expect(screen.getByText(/Why the list\./).textContent).toBe(
+      "Why the list.\n\nSecond paragraph.",
     );
     expect(screen.getByText("someone")).toBeInTheDocument();
   });
@@ -72,6 +72,27 @@ describe("CommitList", () => {
     expect(onOpenFile).toHaveBeenCalledExactlyOnceWith("README.md");
   });
 
+  it("shows no file list for a commit without files", () => {
+    render(
+      <CommitList
+        commits={[
+          {
+            sha: "3333333",
+            title: "chore: empty",
+            body: "",
+            trailers: [],
+            files: [],
+          },
+        ]}
+        onOpenFile={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.queryByRole("list", { name: "Files changed" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("says when the branch has no commits", () => {
     render(<CommitList commits={[]} onOpenFile={vi.fn()} />);
 
@@ -91,8 +112,8 @@ describe("FileCommits", () => {
         .getAllByRole("listitem")
         .map((item) => item.textContent),
     ).toEqual([
-      "11111111 feat(web): add the list",
-      "22222222 fix: <b>escape</b> the title",
+      "1111111 feat(web): add the list",
+      "2222222 fix: <b>escape</b> the title",
     ]);
   });
 

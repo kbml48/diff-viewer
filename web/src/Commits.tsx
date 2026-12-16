@@ -2,7 +2,8 @@ import type { Commit, CommitFile, Trailer } from "./api/types.ts";
 
 // Messages, trailers and paths are repository content: rendered as text, never as HTML.
 
-const shortSha = (sha: string) => sha.slice(0, 8);
+// 7 characters, like the short shas of the findings (ShortShaLength in src/Diffview/Analyses/).
+const shortSha = (sha: string) => sha.slice(0, 7);
 
 // Git trailer keys are case-insensitive: `risk:` is the contract's `Risk:` trailer too.
 const isRisk = (trailer: Trailer) => trailer.key.toLowerCase() === "risk";
@@ -62,13 +63,15 @@ export function CommitList({
               ))}
             </dl>
           )}
-          <ul className="commit-files" aria-label="Files changed">
-            {commit.files.map((file) => (
-              <li key={file.path}>
-                <FileButton file={file} onOpenFile={onOpenFile} />
-              </li>
-            ))}
-          </ul>
+          {commit.files.length > 0 && (
+            <ul className="commit-files" aria-label="Files changed">
+              {commit.files.map((file) => (
+                <li key={file.path}>
+                  <FileButton file={file} onOpenFile={onOpenFile} />
+                </li>
+              ))}
+            </ul>
+          )}
         </li>
       ))}
     </ol>
