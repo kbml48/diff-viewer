@@ -7,6 +7,7 @@ import {
   type Severity,
   type Summary,
 } from "./api/types.ts";
+import { Contract } from "./Contract.tsx";
 import { Tabs } from "./Tabs.tsx";
 
 const SEVERITY_LABELS: Record<Severity, string> = {
@@ -159,7 +160,11 @@ export function Review({ summary }: { summary: Summary }) {
                 content: selected && <h2 className="ref">{selected}</h2>,
               },
               { id: "commits", label: "Commits", content: null },
-              { id: "contract", label: "Contract", content: null },
+              {
+                id: "contract",
+                label: "Contract",
+                content: <Contract summary={summary} />,
+              },
             ]}
           />
         </div>

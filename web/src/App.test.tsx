@@ -120,6 +120,19 @@ describe("App", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("shows the contract in the Contract tab", async () => {
+    const contract = { reportPresent: false, agent: null, steps: [] };
+    await renderLoaded({
+      ...summary,
+      analyses: [{ id: "contract", findings: [], details: contract }],
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Contract" }));
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Contract" }),
+    ).toBeInTheDocument();
+  });
+
   it.each([null, { volume: "21" }])(
     "leaves the volume out when its details are %j",
     async (details) => {
