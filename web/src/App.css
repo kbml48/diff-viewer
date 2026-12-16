@@ -109,6 +109,7 @@ code,
 }
 
 .files button {
+  position: relative; /* keeps the .sr-only status inside its button */
   display: grid;
   grid-template-columns: 1.25rem 1fr auto;
   width: 100%;

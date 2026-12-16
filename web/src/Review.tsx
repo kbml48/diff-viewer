@@ -122,9 +122,14 @@ export function Review({ summary }: { summary: Summary }) {
                       <span className="sr-only">{file.status} </span>
                       <code>{file.path}</code>
                       <span>
-                        {file.isBinary
-                          ? "binary"
-                          : `+${String(file.additions)} −${String(file.deletions)}`}
+                        {file.isBinary ? (
+                          "binary"
+                        ) : (
+                          <>
+                            <span className="added">+{file.additions}</span>{" "}
+                            <span className="deleted">−{file.deletions}</span>
+                          </>
+                        )}
                       </span>
                       {file.flag && (
                         <small className={`alert--${file.flag}`}>
