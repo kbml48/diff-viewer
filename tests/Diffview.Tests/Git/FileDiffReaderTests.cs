@@ -13,6 +13,7 @@ public sealed class FileDiffReaderTests : IDisposable
     {
         _repo.WriteFile("kept.txt", "1\n2\n3\n");
         _repo.WriteFile("gone.txt", "g\n");
+        _repo.WriteFile("src/x.txt", "a\n");
         _repo.Commit("Add the first files", "Commit of main.");
         _repo.CreateBranch("feature");
     }
@@ -41,13 +42,13 @@ public sealed class FileDiffReaderTests : IDisposable
     public void TheDiffIsReadFromASubfolderToo()
     {
         _repo.WriteFile("src/x.txt", "b\n");
-        _repo.Commit("Add a nested file", "Commit of the branch.");
+        _repo.Commit("Change the nested file", "Commit of the branch.");
         var git = _repo.GitAt(Path.Combine(_repo.RepositoryPath, "src"));
         var range = ReviewRange.Resolve(git, branch: null, baseRef: "main");
 
         var diff = FileDiffReader.Read(git, range, ChangedFileReader.Read(git, range).Single());
 
-        Assert.Equal(["b"], Lines(diff).Select(line => line.Text));
+        Assert.Equal(["a", "b"], Lines(diff).Select(line => line.Text));
     }
 
     [Fact]
@@ -120,6 +121,7 @@ public sealed class FileDiffReaderTests : IDisposable
 
         Assert.Equal(expected.SelectMany(diff => diff.Hunks).Select(hunk => hunk.Header), actual.SelectMany(diff => diff.Hunks).Select(hunk => hunk.Header));
         Assert.Equal(expected.SelectMany(Lines), actual.SelectMany(Lines));
+        // Both reads would agree if they ignored --unified=3 alike: the context lines must be there.
         Assert.Equal(4, Lines(actual[0]).Count());
     }
 }
