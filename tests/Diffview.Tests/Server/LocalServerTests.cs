@@ -189,9 +189,10 @@ public sealed class LocalServerTests : IAsyncLifetime
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
-    // The working directory deleted while the server runs: the view gets a problem it can show, not a dropped connection.
+    // The working directory deleted while the server runs (GitRunner checks it before each call, so a directory that
+    // never existed is the same case): the view gets a problem it can show, not a dropped connection.
     [Fact]
-    public async Task ADiffThatCannotBeReadIsAServerError()
+    public async Task ADiffInADeletedWorkingDirectoryIsAServerError()
     {
         var missingDirectory = Path.Combine(_repo.CreateDirectoryOutsideRepository(), "deleted");
         await using var server = await LocalServer.StartAsync(0, _summary, new GitRunner(missingDirectory), _review, new Frontend(new Dictionary<string, byte[]>()));

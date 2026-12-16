@@ -108,6 +108,7 @@ public sealed class FileDiffReaderTests : IDisposable
     [InlineData("diff.noprefix", "true")]
     [InlineData("diff.submodule", "log")]
     [InlineData("diff.submodule", "diff")]
+    [InlineData("diff.renames", "copies")]
     public void RepositoryDiffSettingsDoNotChangeTheDiff(string name, string value)
     {
         _repo.WriteFile("kept.txt", "1\ntwo\n3\n");

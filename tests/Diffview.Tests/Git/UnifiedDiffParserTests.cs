@@ -86,6 +86,7 @@ public sealed class UnifiedDiffParserTests
     [InlineData("diff --git a/i.png b/i.png\nGIT binary patch\nliteral 4\n")]
     [InlineData("Submodule lib 0000000...1111111 (new submodule)\n")]
     [InlineData("copy from a\n")]
+    [InlineData("@@ -1 +1 @@\n-a\n+b\n+c\n")]
     [InlineData("@@ -1,2 +1,2 @@\n context\n")]
     [InlineData("@@ -1 +1 @@\n+new\n+extra\n")]
     [InlineData("@@ nonsense @@\n")]
