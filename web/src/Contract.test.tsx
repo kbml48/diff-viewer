@@ -72,6 +72,18 @@ describe("Contract", () => {
     expect(document.querySelector("b, i")).toBeNull();
   });
 
+  it("says when the report is invalid or about another commit", () => {
+    renderContract({
+      reportPresent: true,
+      agent: null,
+      steps: [step("format", "missing")],
+    });
+
+    expect(screen.getByText(/execution report/)).toHaveTextContent(
+      "Unusable execution report (see the alerts) for 0123abc",
+    );
+  });
+
   it("shows a skipped step with its reason", () => {
     const steps = renderContract({
       reportPresent: true,

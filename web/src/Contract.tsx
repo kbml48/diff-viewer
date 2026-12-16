@@ -53,8 +53,16 @@ function contractOf(summary: Summary): ContractDetails | null {
     : null;
 }
 
-// The contract tab: the execution report of the tip and every contract step, in the contract order. The
-// report fields are written by the agent: they are shown as plain text, as is.
+// A report file without agent is invalid or about another commit: the alerts say which.
+function reportStateOf(contract: ContractDetails): string {
+  if (!contract.reportPresent) return "No execution report";
+  return contract.agent === null
+    ? "Unusable execution report (see the alerts)"
+    : "Execution report";
+}
+
+// The contract view (the Contract tab of #170): the execution report of the tip and every contract step, in the
+// contract order. The report fields are written by the agent: they are shown as plain text, as is.
 export function Contract({ summary }: { summary: Summary }) {
   const contract = contractOf(summary);
   if (!contract) return null;
@@ -64,8 +72,7 @@ export function Contract({ summary }: { summary: Summary }) {
     <section className="contract" aria-labelledby="contract-title">
       <h2 id="contract-title">Contract</h2>
       <p>
-        {contract.reportPresent ? "Execution report" : "No execution report"}{" "}
-        for <code>{sha}</code>
+        {reportStateOf(contract)} for <code>{sha}</code>
         {contract.agent !== null && (
           <>
             , written by <strong>{contract.agent}</strong>
