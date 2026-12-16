@@ -1,6 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Finding, Summary } from "./api/types.ts";
+import type { ChangedFile, Finding, Summary } from "./api/types.ts";
 import { App } from "./App.tsx";
 
 const finding = (
@@ -8,6 +8,18 @@ const finding = (
   message: string,
   path: string | null = null,
 ): Finding => ({ severity, message, path });
+
+const file = (
+  path: string,
+  status: ChangedFile["status"] = "modified",
+): ChangedFile => ({
+  path,
+  oldPath: null,
+  status,
+  additions: 3,
+  deletions: 1,
+  isBinary: false,
+});
 
 // Findings in registry order, as the API sends them: the view reorders them by severity.
 const summary: Summary = {
@@ -19,7 +31,13 @@ const summary: Summary = {
     mergeBase: "a",
   },
   verdict: "fail",
-  files: [],
+  files: [
+    file("src/a.ts"),
+    file("Dockerfile", "added"),
+    file("AGENTS.md"),
+    file("package.json"),
+    file("README.md", "deleted"),
+  ],
   analyses: [
     {
       id: "flagged-files",
@@ -74,7 +92,9 @@ describe("App", () => {
   it("shows the alerts by severity, without the informative findings", async () => {
     await renderLoaded(summary);
 
-    const alerts = screen.getAllByRole("listitem");
+    const alerts = within(
+      screen.getByRole("list", { name: "Alerts" }),
+    ).getAllByRole("listitem");
     expect(alerts.map((alert) => alert.textContent)).toEqual([
       "Strong warningAGENTS.mdcontrol file",
       "Failureno body",
@@ -95,8 +115,9 @@ describe("App", () => {
 
     expect(within(banner).getByText("Pass")).toHaveClass("verdict--pass");
     expect(within(banner).getByText("1 changed line")).toBeInTheDocument();
-    expect(screen.queryByRole("list")).not.toBeInTheDocument();
-    expect(screen.getByRole("main")).toBeEmptyDOMElement();
+    expect(
+      screen.queryByRole("list", { name: "Alerts" }),
+    ).not.toBeInTheDocument();
   });
 
   it.each([null, { volume: "21" }])(
@@ -112,6 +133,100 @@ describe("App", () => {
       ).not.toBeInTheDocument();
     },
   );
+
+  it("lists the flagged files first, by their strongest alert, the others in Git order", async () => {
+    const split = [
+      finding("failure", "too big", "Dockerfile"),
+      finding("info", "informative", "README.md"),
+    ];
+    await renderLoaded({
+      ...summary,
+      analyses: [
+        ...summary.analyses,
+        { id: "split", findings: split, details: null },
+      ],
+    });
+
+    const list = screen.getByRole("list", { name: "Files" });
+    expect(
+      within(list)
+        .getAllByRole("button")
+        .map((f) => f.textContent),
+    ).toEqual([
+      "MAGENTS.md+3 −1Strong warning",
+      "ADockerfile+3 −1Failure",
+      "Mpackage.json+3 −1Warning",
+      "Msrc/a.ts+3 −1",
+      "DREADME.md+3 −1",
+    ]);
+    expect(within(list).getByText("Failure")).toHaveClass("alert--failure");
+    expect(screen.getByTitle("added")).toHaveTextContent("A");
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      "Strong warning: AGENTS.md",
+      "Failure: Dockerfile",
+      "Warning: package.json",
+      "src/a.ts",
+      "README.md",
+    ]);
+  });
+
+  it("shares the selected file between the list, the picker and the Diff tab", async () => {
+    await renderLoaded(summary);
+    const diff = screen.getByRole("tabpanel", { name: "Diff" });
+    const picker = screen.getByRole("combobox", { name: "File" });
+    const button = (name: string) =>
+      screen.getByRole("button", { name: new RegExp(name) });
+
+    expect(within(diff).getByRole("heading")).toHaveTextContent("AGENTS.md");
+    expect(button("AGENTS.md")).toHaveAttribute("aria-current", "true");
+
+    fireEvent.click(button("README.md"));
+    expect(within(diff).getByRole("heading")).toHaveTextContent("README.md");
+    expect(picker).toHaveValue("README.md");
+    expect(button("AGENTS.md")).toHaveAttribute("aria-current", "false");
+
+    fireEvent.change(picker, { target: { value: "src/a.ts" } });
+    expect(within(diff).getByRole("heading")).toHaveTextContent("src/a.ts");
+  });
+
+  it("says when no file changed", async () => {
+    await renderLoaded({ ...summary, files: [] });
+
+    expect(screen.getByText("No file changed.")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.getByRole("tabpanel")).toBeEmptyDOMElement();
+  });
+
+  it("switches the tabs by click and by keyboard", async () => {
+    await renderLoaded(summary);
+    const tab = (name: string) => screen.getByRole("tab", { name });
+
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
+      "Diff",
+      "Commits",
+      "Contract",
+    ]);
+    expect(tab("Commits")).toHaveAttribute("tabindex", "-1");
+    fireEvent.click(tab("Contract"));
+    expect(tab("Contract")).toHaveFocus();
+    expect(screen.getByRole("tabpanel").id).toBe("panel-contract");
+
+    const keys: [string, string][] = [
+      ["ArrowRight", "Diff"],
+      ["ArrowRight", "Commits"],
+      ["ArrowLeft", "Diff"],
+      ["ArrowLeft", "Contract"],
+      ["Home", "Diff"],
+      ["End", "Contract"],
+      ["a", "Contract"],
+    ];
+    for (const [key, name] of keys) {
+      fireEvent.keyDown(screen.getByRole("tablist"), { key });
+      expect(tab(name)).toHaveFocus();
+      expect(tab(name)).toHaveAttribute("aria-selected", "true");
+      expect(tab(name)).toHaveAttribute("tabindex", "0");
+    }
+  });
 
   it("says when the summary cannot be loaded", async () => {
     serve(new Response(null, { status: 500 }));

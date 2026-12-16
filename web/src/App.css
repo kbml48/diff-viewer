@@ -56,7 +56,8 @@ code,
   color: var(--fail);
 }
 
-.alerts {
+.alerts,
+.files {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -75,4 +76,75 @@ code,
   color: var(--strong);
   background: #fbe8f0;
   font-weight: 600;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(14rem, 22rem) 1fr;
+  align-items: start;
+}
+
+.files {
+  border-right: 1px solid #d3d9e2;
+}
+
+.files button,
+[role="tab"] {
+  padding: 0.3rem 1rem;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.files button {
+  display: grid;
+  grid-template-columns: 1.25rem 1fr auto;
+  width: 100%;
+  text-align: left;
+}
+
+.files [aria-current="true"] {
+  background: #e6ebf2;
+}
+
+.files abbr {
+  text-decoration: none;
+}
+
+.files small {
+  grid-column: 2;
+}
+
+.picker {
+  display: none;
+}
+
+[role="tablist"] {
+  border-bottom: 1px solid #d3d9e2;
+}
+
+[role="tab"][aria-selected="true"] {
+  box-shadow: inset 0 -3px;
+  font-weight: 600;
+}
+
+[role="tabpanel"] {
+  padding: 0 1rem;
+}
+
+@media (max-width: 767.98px) {
+  .workspace {
+    display: block;
+  }
+
+  .files {
+    display: none;
+  }
+
+  .picker {
+    display: grid;
+    padding: 0.5rem 1rem;
+  }
 }
