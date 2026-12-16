@@ -18,6 +18,15 @@ code,
   overflow-wrap: anywhere;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .content {
   padding: 0 1rem;
 }
@@ -57,7 +66,8 @@ code,
   color: var(--fail);
 }
 
-.alerts {
+.alerts,
+.files {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -76,6 +86,63 @@ code,
   color: var(--strong);
   background: #fbe8f0;
   font-weight: 600;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(14rem, 22rem) minmax(0, 1fr); /* long diff lines must not widen the page */
+  align-items: start;
+}
+
+.files {
+  border-right: 1px solid #d3d9e2;
+}
+
+.files button,
+[role="tab"] {
+  padding: 0.3rem 1rem;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  cursor: pointer;
+}
+
+.files button {
+  position: relative; /* keeps the .sr-only status inside its button */
+  display: grid;
+  grid-template-columns: 1.25rem 1fr auto;
+  width: 100%;
+  text-align: left;
+}
+
+.files [aria-current="true"] {
+  background: #e6ebf2;
+}
+
+.files abbr {
+  text-decoration: none;
+}
+
+.files small {
+  grid-column: 2;
+}
+
+.picker {
+  display: none;
+}
+
+[role="tablist"] {
+  border-bottom: 1px solid #d3d9e2;
+}
+
+[role="tab"][aria-selected="true"] {
+  box-shadow: inset 0 -3px;
+  font-weight: 600;
+}
+
+[role="tabpanel"] {
+  padding: 0 1rem;
 }
 
 .commits,
@@ -145,10 +212,22 @@ code,
   color: var(--fail);
 }
 
-.contract {
-  padding: 0 1rem;
+@media (max-width: 767.98px) {
+  .workspace {
+    display: block;
+  }
+
+  .files {
+    display: none;
+  }
+
+  .picker {
+    display: grid;
+    padding: 0.5rem 1rem;
+  }
 }
 
+/* The Contract tab panel already pads the contract view. */
 .contract h2 {
   font-size: 1rem;
 }

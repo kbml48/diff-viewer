@@ -1,10 +1,14 @@
+import { useState } from "react";
 import {
   SEVERITIES,
+  type ChangeStatus,
+  type ChangedFile,
   type Finding,
   type Severity,
   type Summary,
 } from "./api/types.ts";
 import { Contract } from "./Contract.tsx";
+import { Tabs } from "./Tabs.tsx";
 
 const SEVERITY_LABELS: Record<Severity, string> = {
   strongWarning: "Strong warning",
@@ -24,6 +28,30 @@ function alertsOf(summary: Summary): Finding[] {
     .sort((a, b) => rank(a.severity) - rank(b.severity));
 }
 
+type ListedFile = ChangedFile & { flag: Severity | null };
+
+// Flagged files (cited by an alert) first, by their strongest alert, then the others; the sort is
+// stable, so files of the same rank keep Git's order.
+function filesOf(summary: Summary, alerts: Finding[]): ListedFile[] {
+  const flags = new Map<string, Severity>();
+  // Alerts come strongest first: the first one citing a path is its flag.
+  for (const { path, severity } of alerts) {
+    if (path !== null && !flags.has(path)) flags.set(path, severity);
+  }
+  const rankOf = ({ flag }: ListedFile) =>
+    flag === null ? SEVERITIES.length : rank(flag);
+  return summary.files
+    .map((file) => ({ ...file, flag: flags.get(file.path) ?? null }))
+    .sort((a, b) => rankOf(a) - rankOf(b));
+}
+
+const STATUS_LETTERS: Record<ChangeStatus, string> = {
+  added: "A",
+  modified: "M",
+  deleted: "D",
+  renamed: "R",
+};
+
 // The volume analysis details, narrowed from `unknown`: only the two fields the banner shows.
 function volumeOf(summary: Summary): { volume: number; band: string } | null {
   const details = summary.analyses.find((a) => a.id === "volume")?.details;
@@ -34,11 +62,14 @@ function volumeOf(summary: Summary): { volume: number; band: string } | null {
     : null;
 }
 
-// The banner and the alerts of the screens of SPEC-V1.md; the file list and the tabs come below them. Until
-// the tabs exist (#170), the contract view is shown below the alerts.
+// The screens of SPEC-V1.md: the banner, the alerts, then the files beside the tabs. Below 768 px,
+// the CSS swaps the list for the picker.
 export function Review({ summary }: { summary: Summary }) {
   const alerts = alertsOf(summary);
   const volume = volumeOf(summary);
+  const files = filesOf(summary, alerts);
+  // Shared by the list, the picker and the Diff tab; the first file listed is the most urgent one.
+  const [selected, setSelected] = useState(files[0]?.path ?? null);
 
   return (
     <>
@@ -69,7 +100,79 @@ export function Review({ summary }: { summary: Summary }) {
             ))}
           </ul>
         )}
-        <Contract summary={summary} />
+        <div className="workspace">
+          {files.length === 0 ? (
+            <p className="content">No file changed.</p>
+          ) : (
+            <>
+              <ul className="files" aria-label="Files">
+                {files.map((file) => (
+                  <li key={file.path}>
+                    <button
+                      type="button"
+                      aria-current={file.path === selected}
+                      onClick={() => {
+                        setSelected(file.path);
+                      }}
+                    >
+                      {/* The letter is for the eye; screen readers get the word. */}
+                      <abbr title={file.status} aria-hidden="true">
+                        {STATUS_LETTERS[file.status]}
+                      </abbr>
+                      <span className="sr-only">{file.status} </span>
+                      <code>{file.path}</code>
+                      <span>
+                        {file.isBinary ? (
+                          "binary"
+                        ) : (
+                          <>
+                            <span className="added">+{file.additions}</span>{" "}
+                            <span className="deleted">−{file.deletions}</span>
+                          </>
+                        )}
+                      </span>
+                      {file.flag && (
+                        <small className={`alert--${file.flag}`}>
+                          {SEVERITY_LABELS[file.flag]}
+                        </small>
+                      )}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <label className="picker">
+                File
+                <select
+                  value={selected ?? ""}
+                  onChange={(event) => {
+                    setSelected(event.target.value);
+                  }}
+                >
+                  {files.map(({ path, flag }) => (
+                    <option key={path} value={path}>
+                      {flag ? `${SEVERITY_LABELS[flag]}: ${path}` : path}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          <Tabs
+            tabs={[
+              {
+                id: "diff",
+                label: "Diff",
+                content: selected && <h2 className="ref">{selected}</h2>,
+              },
+              { id: "commits", label: "Commits", content: null },
+              {
+                id: "contract",
+                label: "Contract",
+                content: <Contract summary={summary} />,
+              },
+            ]}
+          />
+        </div>
       </main>
     </>
   );
