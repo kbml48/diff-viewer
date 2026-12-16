@@ -144,3 +144,45 @@ code,
 .deleted {
   color: var(--fail);
 }
+
+.contract {
+  padding: 0 1rem;
+}
+
+.contract h2 {
+  font-size: 1rem;
+}
+
+.steps {
+  padding-left: 1.5rem;
+}
+
+.step--missing > span {
+  color: var(--fail);
+}
+
+.step dl {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.step dt {
+  display: inline;
+  font-weight: 600;
+}
+
+.step dt::after {
+  content: ": ";
+}
+
+.step dd {
+  display: inline;
+  margin: 0;
+}
+
+.step pre {
+  max-height: 20rem;
+  margin: 0.25rem 0;
+  padding: 0.5rem;
+  overflow: auto;
+  background: #f3f5f8;
+}

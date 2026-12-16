@@ -99,6 +99,18 @@ describe("App", () => {
     expect(screen.getByRole("main")).toBeEmptyDOMElement();
   });
 
+  it("shows the contract below the alerts", async () => {
+    const contract = { reportPresent: false, agent: null, steps: [] };
+    await renderLoaded({
+      ...summary,
+      analyses: [{ id: "contract", findings: [], details: contract }],
+    });
+
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Contract" }),
+    ).toBeInTheDocument();
+  });
+
   it.each([null, { volume: "21" }])(
     "leaves the volume out when its details are %j",
     async (details) => {
