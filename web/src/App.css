@@ -3,6 +3,7 @@
   --strong: #8f1d4f; /* control files: louder than a failure */
   --fail: #b42318;
   --warn: #8a5300;
+  --pass: #1d6b3a;
   font: 15px/1.5 system-ui;
   color: #1c2433;
 }
@@ -52,7 +53,7 @@ code,
 }
 
 .verdict--pass {
-  background: #1d6b3a;
+  background: var(--pass);
 }
 
 .volume--orange,
@@ -141,6 +142,73 @@ code,
 
 [role="tabpanel"] {
   padding: 0 1rem;
+}
+
+.commits,
+.commit-files,
+.file-commits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commit {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid #d3d9e2;
+}
+
+.commit h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.commit-body {
+  white-space: pre-wrap; /* keep the paragraphs and lists of the message */
+}
+
+.trailers dt {
+  display: inline;
+  font-weight: 600;
+}
+
+.trailers dt::after {
+  content: ": ";
+}
+
+.trailers dd {
+  display: inline;
+  margin: 0;
+}
+
+.trailer--risk {
+  padding-left: 0.5rem;
+  border-left: 4px solid var(--warn);
+  color: var(--warn);
+  font-weight: 600;
+}
+
+.commit-file {
+  display: flex;
+  gap: 0.5rem;
+  border: 0;
+  padding: 0.1rem 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.commit-file:hover code {
+  text-decoration: underline;
+}
+
+.added {
+  color: var(--pass);
+}
+
+.deleted {
+  color: var(--fail);
 }
 
 @media (max-width: 767.98px) {

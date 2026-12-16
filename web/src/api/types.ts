@@ -55,3 +55,23 @@ export interface Finding {
   message: string;
   path: string | null;
 }
+
+// /api/commits: the commits of the branch, oldest first
+export interface Commit {
+  sha: string;
+  title: string;
+  body: string; // without the trailer block, empty when there is none
+  trailers: Trailer[]; // in order, repeated keys kept
+  files: CommitFile[]; // path after rename
+}
+
+export interface Trailer {
+  key: string;
+  value: string;
+}
+
+export interface CommitFile {
+  path: string;
+  additions: number;
+  deletions: number;
+}

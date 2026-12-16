@@ -1,4 +1,4 @@
-import type { Summary } from "./types.ts";
+import type { Commit, Summary } from "./types.ts";
 
 // The server answers same-origin: the page and the API come from the same diffview process.
 async function getJson<T>(path: string): Promise<T> {
@@ -10,3 +10,4 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 export const fetchSummary = () => getJson<Summary>("/api/summary");
+export const fetchCommits = () => getJson<Commit[]>("/api/commits");
