@@ -87,13 +87,14 @@ internal sealed class LocalServer : IAsyncDisposable
                 title: "File not in the review",
                 detail: "The path query parameter must be the path of one file changed in the reviewed range.");
         }
-        // Read synchronously on each request: a local view has one user. A Git failure is reported, not hidden.
+        // Read synchronously on each request: a local view has one user. A Git failure is reported, not hidden,
+        // and so is a working directory deleted while the server runs (DirectoryNotFoundException).
         FileDiffDto diff;
         try
         {
             diff = FileDiffDto.From(file, FileDiffReader.Read(git, review.Range, file));
         }
-        catch (Exception exception) when (exception is GitCommandException or GitNotFoundException or InvalidDataException)
+        catch (Exception exception) when (exception is GitCommandException or GitNotFoundException or DirectoryNotFoundException or InvalidDataException)
         {
             return Results.Problem(statusCode: StatusCodes.Status500InternalServerError, title: "Cannot read the diff", detail: exception.Message);
         }
