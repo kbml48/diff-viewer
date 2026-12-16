@@ -12,6 +12,7 @@ const commits: Commit[] = [
     trailers: [
       { key: "Co-authored-by", value: "someone" },
       { key: "Risk", value: "web/src/a.ts is untested" },
+      { key: "risk", value: "lower-case key" },
     ],
     files: [
       { path: "web/src/a.ts", additions: 12, deletions: 3 },
@@ -21,9 +22,12 @@ const commits: Commit[] = [
   {
     sha: "2222222222bbbb",
     title: "fix: <b>escape</b> the title",
-    body: "",
-    trailers: [],
-    files: [{ path: "web/src/a.ts", additions: 2, deletions: 2 }],
+    body: "<i>body</i>",
+    trailers: [{ key: "Note", value: "<u>value</u>" }],
+    files: [
+      { path: "web/src/a.ts", additions: 2, deletions: 2 },
+      { path: "<s>path</s>", additions: 0, deletions: 0 },
+    ],
   },
 ];
 
@@ -50,6 +54,9 @@ describe("CommitList", () => {
     expect(
       screen.getByText("web/src/a.ts is untested").parentElement,
     ).toHaveClass("trailer--risk");
+    expect(screen.getByText("lower-case key").parentElement).toHaveClass(
+      "trailer--risk",
+    );
     expect(screen.getByText("someone").parentElement).not.toHaveClass(
       "trailer--risk",
     );
@@ -60,7 +67,10 @@ describe("CommitList", () => {
       <CommitList commits={commits} onOpenFile={vi.fn()} />,
     );
 
-    expect(container.querySelector("b")).toBeNull();
+    expect(container.querySelector("b, i, u, s")).toBeNull();
+    expect(screen.getByText("<i>body</i>")).toBeInTheDocument();
+    expect(screen.getByText("<u>value</u>")).toBeInTheDocument();
+    expect(screen.getByText("<s>path</s>")).toBeInTheDocument();
   });
 
   it("opens a touched file when it is clicked", () => {

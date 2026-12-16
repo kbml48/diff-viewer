@@ -3,6 +3,7 @@
   --strong: #8f1d4f; /* control files: louder than a failure */
   --fail: #b42318;
   --warn: #8a5300;
+  --pass: #1d6b3a;
   font: 15px/1.5 system-ui;
   color: #1c2433;
 }
@@ -43,7 +44,7 @@ code,
 }
 
 .verdict--pass {
-  background: #1d6b3a;
+  background: var(--pass);
 }
 
 .volume--orange,
@@ -137,7 +138,7 @@ code,
 }
 
 .added {
-  color: #1d6b3a;
+  color: var(--pass);
 }
 
 .deleted {
