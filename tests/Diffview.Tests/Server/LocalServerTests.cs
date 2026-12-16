@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Diffview.Analyses;
+using Diffview.Git;
 using Diffview.Model;
 using Diffview.Output;
 using Diffview.Server;
@@ -186,6 +187,21 @@ public sealed class LocalServerTests : IAsyncLifetime
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    // The working directory deleted while the server runs (GitRunner checks it before each call, so a directory that
+    // never existed is the same case): the view gets a problem it can show, not a dropped connection.
+    [Fact]
+    public async Task ADiffInADeletedWorkingDirectoryIsAServerError()
+    {
+        var missingDirectory = Path.Combine(_repo.CreateDirectoryOutsideRepository(), "deleted");
+        await using var server = await LocalServer.StartAsync(0, _summary, new GitRunner(missingDirectory), _review, new Frontend(new Dictionary<string, byte[]>()));
+
+        using var response = await _client.GetAsync(new Uri(server.Url, "/api/diff?path=a.txt"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Contains("Cannot read the diff", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken), StringComparison.Ordinal);
     }
 
     [Theory]
