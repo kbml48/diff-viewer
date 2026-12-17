@@ -36,13 +36,16 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
    Keep every other section of the body as it is; correct one only to point out a contradiction
    with the code, and say so. An issue estimated above 200 lines is too big: do not draft its
    design; propose a split instead (parts of at most 200 lines, their content, order and
-   dependencies), which the human makes before running `/design` again on the parts.
+   dependencies), which the human makes before running `/design` again on the parts. Steps 4 to 6
+   leave such an issue out (no draft, no edit, no sub-issue link); stop after showing the proposed
+   splits if every issue is left out.
    Draft the parent issue too, in French: the common goal, the common approach (shared model,
    order of the issues, decisions that apply to all of them) and the list of its sub-issues. It is
    an overview, not a step: it has no design sections. An existing parent keeps its body, completed
    or corrected where it no longer matches. A new parent is titled `[<series>] <résumé>`,
    `<series>` being the letter of its issues' codes without a number (`[D]` for `D1`, `D2`…), so that
-   no dependency code designates it.
+   no dependency code designates it; ask the human for the title when the issues have no code or
+   codes of different series.
 4. Write the drafts outside the working tree, in `<drafts>` =
    `$(git rev-parse --git-common-dir)/diffview/design-<first number>`, `<first number>` being the
    first of `$ARGUMENTS` (worktrees share that directory): stop if it already exists, another
@@ -55,20 +58,23 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
    write it to GitHub. **Nothing is written to GitHub without that explicit agreement**: no
    `gh issue edit`, `gh issue create`, comment or sub-issue link before it. Apply the human's
    corrections, check again (step 4) and ask again. An answer other than an agreement is not one;
-   without an answer, stop with the drafts left in `<drafts>`.
+   without an answer, stop and give the human the path of `<drafts>`, which they delete before
+   running `/design` again on the same first issue.
 6. Once agreed, read the body and labels of every issue to edit again: stop, without writing
    anything, if a body changed since step 2 or one is labelled `spec: prêt`. Then write exactly what
-   was shown: `gh issue edit <n> --body-file <drafts>/<n>.md` for each issue and an existing parent;
+   was shown: `gh issue edit <n> --body-file <drafts>/<n>.md` for each issue drafted, and for an
+   existing parent with `parent.md`;
    a new parent with `gh issue create --title "$(cat <drafts>/parent-title.txt)" --body-file
    <drafts>/parent.md --milestone "$(cat <drafts>/milestone.txt)"` (title and milestone never pasted
    into the command: they hold apostrophes; the milestone of the issues, as `/next-task` only takes
-   issues of the current milestone; without one, leave out `--milestone`); then the issues not yet
+   issues of the current milestone; without one, leave out `--milestone`), whose number is the end
+   of the URL it prints; then the issues not yet
    under the parent with `gh issue edit <parent> --add-sub-issue <n>,…`. Never add, remove or change
    a label, in particular `spec: prêt`: adding it is the human's validation. If a `gh` command
    fails, stop: keep `<drafts>` and tell the human what was already written and what was not.
-   Read every issue body back and check it again:
+   Read every step body back (not the parent's) and check it again:
    `bash -o pipefail -c 'gh issue view <n> --json body --jq .body | node -e "$(git show origin/main:scripts/design-ready)"'`.
-7. Delete `<drafts>` and give the human the issues written, with the result of
-   `scripts/design-ready` for each, and remind them that the issues become candidates for
+7. Delete `<drafts>` (`rm -r <drafts>`: `rm -rf` is denied) and give the human the issues written,
+   with the result of `scripts/design-ready` for each step issue, and remind them that the issues become candidates for
    `/next-task` and `/orchestrate` only once they add `spec: prêt`, and that GitHub does not close a
    parent issue when its sub-issues are closed.
