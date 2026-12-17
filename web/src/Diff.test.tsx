@@ -105,6 +105,21 @@ describe("Diff", () => {
     expect(screen.getAllByRole("cell")[0]).toHaveAttribute("colspan", "4");
   });
 
+  it("leaves the new side empty beside a deletion alone", async () => {
+    localStorage.setItem(LAYOUT_KEY, "split");
+    const lines = [line("deletion", 4, null)];
+    await renderDiff({ ...diff, hunks: [{ header: "@@ -4 +3,0 @@", lines }] });
+    const cells = screen.getAllByRole("row")[1]?.querySelectorAll("td") ?? [];
+    expect(
+      [...cells].map((cell) => [cell.className, cell.textContent]),
+    ).toEqual([
+      ["number", "4"],
+      ["line--deletion", "−deleted  deletion"],
+      ["number empty", ""],
+      ["empty", ""],
+    ]);
+  });
+
   it("renders the lines as text in the split view", async () => {
     localStorage.setItem(LAYOUT_KEY, "split");
     const html = "<b>x</b>";
