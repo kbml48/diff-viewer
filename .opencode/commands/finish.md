@@ -93,7 +93,7 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
      - "Result": what changes for the user, in 1 to 3 sentences, with a CLI output or a screenshot;
      - "Design deviations": the deviations of the design check (step 5), one line each with its
        reason, or `None`. A structural deviation never reaches the PR: it stopped the task;
-     - "Invariants": one row per `INV-n` from the design check, with its test and, in "Result", its
+     - "Invariants": one row per `INV-n` from the design check, with its test and, in the Result column, its
        status (`proven` or `partial` with what is missing) and, for an automated test, its result in
        the final run of step 2;
      - "Read this": the `path:lines` excerpts of the design check with why each needs a close read,
