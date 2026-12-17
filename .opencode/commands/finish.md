@@ -49,7 +49,19 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
    Never add context about the task. If the verdict is `ko`, or if you choose to fix `minor`
    findings, fix all the findings you address, from that review, in a single commit, then go back
    to step 2 (a new review is required). Never relaunch the review for one finding at a time.
-6. Report. Check that `HEAD` is the commit every step and the review ran on. The report is
+
+   Design check, once the review verdict is `ok` with no fix left to commit (not a contract step: it
+   never goes in the report). Run `git fetch origin main`, then launch the `design-check` subagent with
+   only this message: `Base branch: origin/main. Issue: #<number>` (a stale local `main` would show
+   the changes merged from `origin/main` as deviations). Write its answer, preceded by the line
+   `Commit: <sha of HEAD>`, to `<dir>/design-check-<number>.md` (overwriting it) for step 7; if that
+   file is missing or holds another commit at step 7, run the design check again; delete it once the
+   PR is opened or updated. If its verdict is
+   `écart structurant` (a structural deviation or an invariant whose test is missing), stop the task as
+   blocked (`AGENTS.md`): comment on the issue with its deviations and invariant rows, and do not write
+   a report. A `partial` invariant is either reported as is in the PR, or its test is strengthened in
+   a commit. Any later commit requires a new review and a new design check.
+6. Report. Check that `HEAD` is the commit every step, the review and the design check ran on. The report is
    `<report>` = `$(git rev-parse --git-common-dir)/diffview/<sha>.json` (`<sha>` =
    `git rev-parse HEAD`; create the directory if needed). Write the skeleton to a temporary file
    first, `scripts/diffview report --template > <report>.tmp`, and move it to `<report>` only if
@@ -79,14 +91,13 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
      design of the issue: the context, the approach and the files are in the issue, the why in the
      commit messages. In particular:
      - "Result": what changes for the user, in 1 to 3 sentences, with a CLI output or a screenshot;
-     - "Design deviations": compare the branch with the design of the issue and write one line per
-       file changed outside `## Fichiers`, file of `## Fichiers` left untouched, or approach other
-       than the one of `## Contenu`, with its reason; or `None`. A structural deviation is not listed:
-       it stops the task as blocked (`AGENTS.md`);
-     - "Invariants": one row per `INV-n` of the issue, with its test and its result in the final run.
-       Until a `design-check` sub-agent exists, you fill this section and the previous one yourself;
-     - "Read this": one line per excerpt of the `## Zones critiques` of the issue, as `path:lines`
-       on the final commit with why it needs a close read; or `Nothing`;
+     - "Design deviations": the deviations of the design check (step 5), one line each with its
+       reason, or `None`. A structural deviation never reaches the PR: it stopped the task;
+     - "Invariants": one row per `INV-n` from the design check, with its test and, in the Result column, its
+       status (`proven` or `partial` with what is missing) and, for an automated test, its result in
+       the final run of step 2;
+     - "Read this": the `path:lines` excerpts of the design check with why each needs a close read,
+       or `Nothing`;
      - "Follow-ups": the issues opened during the task, and the review findings left as is only if
        they are `major` or above, with the reason; or `None`. Never the history of the review passes;
      - "Verification", folded: the output of `scripts/diffview check` in a code block, the mutation
