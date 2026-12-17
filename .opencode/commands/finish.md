@@ -75,20 +75,26 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
    keep its backticks from being run by the shell; write an apostrophe in it as `'\''`:
    - title: follows the commit convention (checked by the CI), summarising the whole branch;
    - body: `.github/pull_request_template.md`, every section filled in its order, its comments
-     removed, `Closes #<number>` completed. In particular:
-     - "Approach" names the file and the type/function (or the section, for docs) of each step;
-     - "Files changed" comes from the `--files` table of `scripts/review-map --files` run on the
-       final commit: same files, same order, same "Category"; add the "What changed" column
-       (lockfiles and trivial edits may share a row, placed where their files are, with their category);
-     - "Review map and volume" contains the rest of that output (the table by category, the volume
-       and the unclassified files);
-     - "Verification" gives the result of each step, the review verdict and the findings left
-       as is, the mutation result of step 4, from its `<result>` file (score, duration, mutants
-       killed by the added tests, mutants accepted with their reason; or the script's message when
-       it had nothing to mutate or no mutant could be tested, or the cause of the Stryker failure),
-       the output of `scripts/diffview check` in a code block, and ends with the report path,
-       `<sha>` replaced by the full sha
-       (keep the `$(git rev-parse --git-common-dir)` form: no local path in the PR).
+     removed, `Closes #<number>` completed. It holds only what the reviewer checks against the
+     design of the issue: the context, the approach and the files are in the issue, the why in the
+     commit messages. In particular:
+     - "Result": what changes for the user, in 1 to 3 sentences, with a CLI output or a screenshot;
+     - "Design deviations": compare the branch with the design of the issue and write one line per
+       file changed outside `## Fichiers`, file of `## Fichiers` left untouched, or approach other
+       than the one of `## Contenu`, with its reason; or `None`. A structural deviation is not listed:
+       it stops the task as blocked (`AGENTS.md`);
+     - "Invariants": one row per `INV-n` of the issue, with its test and its result in the final run.
+       Until a `design-check` sub-agent exists, you fill this section and the previous one yourself;
+     - "Read this": one line per excerpt of the `## Zones critiques` of the issue, as `path:lines`
+       on the final commit with why it needs a close read; or `Nothing`;
+     - "Follow-ups": the issues opened during the task, and the review findings left as is only if
+       they are `major` or above, with the reason; or `None`. Never the history of the review passes;
+     - "Verification", folded: the output of `scripts/diffview check` in a code block, the mutation
+       result of step 4, from its `<result>` file (score, duration, mutants killed by the added
+       tests, mutants accepted with their reason; or the script's message when it had nothing to
+       mutate or no mutant could be tested, or the cause of the Stryker failure), and the report
+       path, `<sha>` replaced by the full sha (keep the `$(git rev-parse --git-common-dir)` form:
+       no local path in the PR).
 
    If a pull request already exists for the branch (`gh pr view`), push and update its body
    with `gh pr edit --body-file <file>` instead, keeping the same template and its mutation result.
