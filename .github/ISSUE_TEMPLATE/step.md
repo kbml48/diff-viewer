@@ -6,7 +6,8 @@ title: "[<code>] <résumé>"
 
 <!--
 Une session d'agent sans mémoire doit trouver ici tout ce dont elle a besoin.
-Garder les titres de section tels quels : `/next-task` lit `## Dépendances`.
+Garder les titres de section tels quels : `/next-task` lit `## Dépendances`,
+`scripts/design-ready` lit `## Fichiers`, `## Invariants` et `## Zones critiques`.
 Dépendances : `#<numéro>` ou code de tâche (`E<n>` = l'issue dont le titre commence par `[E<n>]`),
 séparés par des virgules ; `Aucune` sinon.
 -->
@@ -32,6 +33,26 @@ séparés par des virgules ; `Aucune` sinon.
 ## Critères d'acceptation
 
 - [ ] 
+
+<!-- Le design, validé par l'humain avant le label `spec: prêt` (AGENTS.md). -->
+
+## Fichiers
+
+<!-- Chaque fichier créé ou modifié et son rôle. -->
+
+- 
+
+## Invariants
+
+<!-- Une ligne par invariant : `INV-<n> : <énoncé> — test : <nom du test, existant ou à créer>`. -->
+
+- 
+
+## Zones critiques
+
+<!-- Ce que l'humain lira dans la PR, et pourquoi ; `Aucune` sinon. -->
+
+- 
 
 ## Taille estimée
 
