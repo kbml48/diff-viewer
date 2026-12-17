@@ -19,8 +19,10 @@ Choose the next issue to work on and prepare its branch, following the session c
    A candidate is eligible only when every dependency is closed (`gh issue view <n> --json state`).
    When a dependency cannot be resolved, the candidate is not eligible.
    A candidate is eligible only when its design is complete: with the version of `main`,
-   `gh issue view <n> --json body --jq .body | node -e "$(git show origin/main:scripts/design-ready)"`
-   exits with code 0. Otherwise it prints the missing parts of the design, one per line.
+   `bash -o pipefail -c 'gh issue view <n> --json body --jq .body | node -e "$(git show origin/main:scripts/design-ready)"'`
+   exits with code 0 **and** prints `design: complete` (an unreadable script also exits with 0, silently).
+   Exit code 1 without a `gh` error: it printed the missing parts of the design, one per line.
+   Any other outcome is an error to report, and the candidate is not eligible.
 5. Propose the eligible issue with the smallest task code (or issue number). List the other
    candidates with the reason they are not eligible: the dependencies that block them, the missing
    parts of their design. Ask the user to confirm before going on.

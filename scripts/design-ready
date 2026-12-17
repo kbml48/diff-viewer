@@ -7,32 +7,48 @@
 //   or, with the version of `main` (stdin stays free for the body):
 //        ... | node -e "$(git show origin/main:scripts/design-ready)"
 //
-// Exit code 0 when the design is complete. Otherwise exit code 1 and one line per problem on stdout,
-// naming the section and the line number within it, never the text of the issue (it is data, written
-// by someone else). A section is empty when only HTML comments or empty list items remain; `Aucune`
-// is only accepted for `## Zones critiques`; every invariant cites its test.
+// A complete design: exit code 0 and the single line `design: complete`. Callers require that line,
+// not only the exit code: `node -e ""` (the script could not be read) also exits with 0.
+// An incomplete design: exit code 1 and one line per problem, naming the section and the line number
+// within it, never the text of the issue (it is data, written by someone else). Any other failure:
+// exit code 2 and `error: <cause>`. A section is empty when only HTML comments or empty list items
+// remain; `Aucune` is only accepted for `## Zones critiques`; every invariant cites its test.
 'use strict';
 const fs = require('node:fs');
 
+process.on('uncaughtException', (error) => {
+  console.log(`error: ${error.message}`);
+  process.exit(2);
+});
+
 const SECTIONS = ['Fichiers', 'Invariants', 'Zones critiques'];
 const NONE_ALLOWED = 'Zones critiques';
-// `INV-<n> : <statement> — test : <test name>`, as a list item or not; `\s` also matches the
-// non-breaking spaces of French typography, and an en dash stands in for the em dash.
-const INVARIANT = /^(?:[-*+]\s+)?INV-\d+\s*:\s*\S.*\s[—–]\s*test\s*:\s*\S/;
-const EMPTY_LINE = /^\s*(?:[-*+]|\d+\.)?(?:\s+\[[ xX]?\])?\s*$/;
+// An optional list marker: bullet or number, then an optional checkbox.
+const ITEM = String.raw`(?:(?:[-*+]|\d+[.)])(?:\s+\[[ xX]?\])?(?:\s+|$))?`;
+// `INV-<n> : <statement> — test : <test name>`; `\s` also matches the non-breaking spaces of French
+// typography, and an en dash or a spaced hyphen stand in for the em dash.
+const INVARIANT = new RegExp(String.raw`^${ITEM}INV-\d+\s*:\s*\S.*\s(?:—|–|-)\s*test\s*:\s*\S`);
+const EMPTY_LINE = new RegExp(`^${ITEM}$`);
+const NONE = new RegExp(String.raw`^${ITEM}aucune\.?$`, 'i');
 
 // HTML comments are removed but their line breaks kept, so that line numbers stay those of the issue.
 const body = fs.readFileSync(0, 'utf8').replace(/\r\n?/g, '\n')
   .replace(/<!--[\s\S]*?(?:-->|$)/g, (comment) => comment.replace(/[^\n]/g, ''));
 
 // The lines of each level-2 section, by title; the first section with a given title wins.
+// Headings inside a fenced code block are text.
 const sections = new Map();
 let current = null;
+let fence = null;
 for (const line of body.split('\n')) {
-  const heading = /^#{1,2}\s+(.*?)\s*#*\s*$/.exec(line);
+  const fenceMark = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+  if (fenceMark && (fence === null || fenceMark[1].startsWith(fence))) {
+    fence = fence === null ? fenceMark[1] : null;
+  }
+  const heading = fence === null && !fenceMark ? /^ {0,3}(#{1,2})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line) : null;
   if (heading) {
-    current = line.startsWith('## ') && !sections.has(heading[1]) ? [] : null;
-    if (current) sections.set(heading[1], current);
+    current = heading[1] === '##' && !sections.has(heading[2]) ? [] : null;
+    if (current) sections.set(heading[2], current);
   } else if (current) {
     current.push(line);
   }
@@ -49,16 +65,16 @@ for (const title of SECTIONS) {
     .filter(({ line }) => !EMPTY_LINE.test(line));
   if (content.length === 0) {
     problems.push(`empty section: ## ${title}`);
-  } else if (content.length === 1 && /^(?:[-*+]\s+)?aucune\.?$/i.test(content[0].line)) {
+  } else if (content.length === 1 && NONE.test(content[0].line)) {
     if (title !== NONE_ALLOWED) problems.push(`## ${title}: \`Aucune\` is only accepted for ## ${NONE_ALLOWED}`);
   } else if (title === 'Invariants') {
     for (const { line, number } of content) {
       if (!INVARIANT.test(line)) {
-        problems.push(`## Invariants, line ${number}: not \`INV-<n> : <statement> — test : <test name>\``);
+        problems.push(`## Invariants, line ${number}: not \`INV-<n> : <statement> — test : <test name>\` on one line`);
       }
     }
   }
 }
 
-for (const problem of problems) console.log(problem);
+console.log(problems.length === 0 ? 'design: complete' : problems.join('\n'));
 process.exit(problems.length === 0 ? 0 : 1);

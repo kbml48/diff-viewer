@@ -10,18 +10,23 @@ public sealed class DesignReadyScriptTests
     private const string Invariants = "## Invariants\n\n- INV-1 : un énoncé — test : `ATests.Holds`\n";
     private const string CriticalZones = "## Zones critiques\n\n- `scripts/a`, la boucle.\n";
 
-    [Fact]
-    public void AcceptsACompleteDesign()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AcceptsACompleteDesign(bool asSource)
     {
         // As GitHub stores it: CRLF line endings, template comments left, other sections around it.
-        var body = ("## Objectif\n\nx\n\n" + Files + "<!-- Un commentaire. -->\n" + Invariants
-            + "- INV-2 : un autre — test : `ATests.AlsoHolds` (à créer)\n" + CriticalZones + "## Dépendances\n\nAucune.\n")
+        // A heading inside a code block is text, the first section of a title wins, a level-1 title
+        // ends a section, and an invariant may be numbered, checked, with an en dash or French spaces.
+        var body = ("## Objectif\n\n```\n## Invariants\n```\n\n" + Files + "<!-- Un commentaire. -->\n" + Invariants
+            + "1. INV-2 : un autre \u2013 test\u00a0: `ATests.AlsoHolds` (à créer)\n- [x] INV-3 : x - test : `T`\n"
+            + CriticalZones + "## Fichiers\n\n# Annexe\n\nTexte libre.\n")
             .Replace("\n", "\r\n", StringComparison.Ordinal);
 
-        var (exitCode, output) = RunDesignReady(body);
+        var (exitCode, output) = RunDesignReady(body, asSource);
 
         Assert.Equal(0, exitCode);
-        Assert.Empty(output);
+        Assert.Equal("design: complete\n", output);
     }
 
     [Fact]
@@ -39,7 +44,7 @@ public sealed class DesignReadyScriptTests
     {
         // The sections of the issue template, still unfilled: a comment and an empty list item each.
         var (exitCode, output) = RunDesignReady(
-            "## Fichiers\n\n<!-- Chaque fichier\net son rôle. -->\n\n- \n\n## Invariants\n\n## Zones critiques\n\n- [ ]\n");
+            "## Fichiers\n\n<!-- Chaque fichier\net son rôle. -->\n\n- \n\n## Invariants\n\n1.\n## Zones critiques\n\n- [ ]\n<!-- non fermé\n- a\n");
 
         Assert.Equal(1, exitCode);
         Assert.Equal(
@@ -51,20 +56,21 @@ public sealed class DesignReadyScriptTests
     public void RejectsAnInvariantWithoutTest()
     {
         var (exitCode, output) = RunDesignReady(
-            Files + Invariants + "- INV-2 : un énoncé sans test\n- INV-3 : un énoncé — test :\n" + CriticalZones);
+            Files + Invariants + "- INV-2 : un énoncé sans test\n- INV-3 : un énoncé — test :\n  sur deux lignes — test : `T`\n" + CriticalZones);
 
         Assert.Equal(1, exitCode);
         // Line numbers within the section, never the text of the issue.
         Assert.Equal(
-            "## Invariants, line 3: not `INV-<n> : <statement> — test : <test name>`\n"
-            + "## Invariants, line 4: not `INV-<n> : <statement> — test : <test name>`\n",
+            "## Invariants, line 3: not `INV-<n> : <statement> — test : <test name>` on one line\n"
+            + "## Invariants, line 4: not `INV-<n> : <statement> — test : <test name>` on one line\n"
+            + "## Invariants, line 5: not `INV-<n> : <statement> — test : <test name>` on one line\n",
             output);
     }
 
     [Fact]
     public void AcceptsNoCriticalZoneOnly()
     {
-        Assert.Equal((0, ""), RunDesignReady(Files + Invariants + "## Zones critiques\n\nAucune.\n"));
+        Assert.Equal((0, "design: complete\n"), RunDesignReady(Files + Invariants + "## Zones critiques\n\nAucune.\n"));
 
         var (exitCode, output) = RunDesignReady("## Fichiers\n\nAucune\n" + "## Invariants\n\n- aucune\n" + CriticalZones);
 
@@ -76,7 +82,8 @@ public sealed class DesignReadyScriptTests
     }
 
     // The test project copies scripts/design-ready next to its binaries (Diffview.Tests.csproj).
-    private static (int ExitCode, string Output) RunDesignReady(string body)
+    // asSource: run it as the commands do, `node -e "<source>"`, with its `#!` line.
+    private static (int ExitCode, string Output) RunDesignReady(string body, bool asSource = false)
     {
         var startInfo = new ProcessStartInfo("node")
         {
@@ -87,7 +94,16 @@ public sealed class DesignReadyScriptTests
             StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
             StandardOutputEncoding = Encoding.UTF8,
         };
-        startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "scripts", "design-ready"));
+        var script = Path.Combine(AppContext.BaseDirectory, "scripts", "design-ready");
+        if (asSource)
+        {
+            startInfo.ArgumentList.Add("-e");
+            startInfo.ArgumentList.Add(File.ReadAllText(script));
+        }
+        else
+        {
+            startInfo.ArgumentList.Add(script);
+        }
 
         using var process = Process.Start(startInfo)!;
         var error = process.StandardError.ReadToEndAsync();

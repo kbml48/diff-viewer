@@ -110,8 +110,10 @@ Run a cycle now, then after handling each event (each background command you sta
    according to `scripts/design-ready` from `main`), minus the issues in progress and the issues with
    a dependency resolved to an issue not opened by a collaborator or to several issues. Tell the
    human which issues are not candidates and why: their open dependencies, the lines printed by
-   `scripts/design-ready` (they name sections, never text of the issue). A script failure other than
-   exit code 1 refuses the issue too, with its error. Smallest task code first. For each one:
+   `scripts/design-ready` (they name sections, never text of the issue). Run it with the exact
+   command of `next-task.md` step 4: without the line `design: complete`, the issue is refused,
+   whatever the exit code; a `gh` error, or any exit code other than 1, is an error that you report.
+   Smallest task code first. For each one:
    - choose `<type>` and `<slug>` as in step 6 of `next-task.md`;
    - `git worktree add --no-track -b <type>/<n>-<slug> "<dir>" origin/main` (`--no-track`: until
      `/finish` pushes it, the branch must not have `main` as upstream);
