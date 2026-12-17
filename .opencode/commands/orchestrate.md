@@ -19,8 +19,9 @@ the repository, in `<root>/../$(basename <root>).worktrees/<number>-<slug>`; `op
 of your shell; `hc` (herdr-core) likewise, or `~/.local/bin/hc`; `<me>` = `gh api user --jq .login`;
 `<task>` = `<repo>-<hash>-task-<n>`, the `hc` name of issue `<n>`, printed by the state call
 (`scripts/orchestrator-state` defines it: `<hash>` comes from `<root>`, so that two clones with the
-same folder name never share a terminal or a session); `<space>` = `<task>` without its `-task-<n>`
-suffix, the Herdr space of the clone's task sessions.
+same folder name never share a terminal or a session); `<space>` = `tasks-<hash>`, the Herdr space
+of the clone's task sessions, `<hash>` being the 6 characters just before `-task-<n>` in `<task>`
+(not the part before it, which is cut shorter as `<n>` gets longer for a long folder name).
 
 Task sessions are opencode TUIs run by herdr-core, so that the human can see, open and answer them
 from the Herdr app (desktop or phone). Each one is the herdr-core terminal named `<task>`, running
@@ -28,10 +29,12 @@ the opencode session `ses_<task>`: you choose that ID, and `opencode --session` 
 or resumes it with its context. opencode reports its state to herdr-core itself. `hc` prints JSON:
 `hc get <task>` gives `.state` (`live` or `finished`) and `.status.state` (`idle`, `working`,
 `blocked`, `done` or `error`; `null` when nothing was reported). The phone app lists every agent of
-the core, but the desktop app only shows terminals labelled with one of its spaces: each task session
-is started with `herdr.space=<space>` (one space per clone) and `herdr.tab=<task>` (one tab per
-task). The desktop app then adopts it (it turns on its `keep`), and closing its pane ends it: a
-**Task session settled** event. On failure, `hc` exits non-zero with the error at `.error.kind`
+the core, but the desktop app only shows terminals with the labels `herdr.space` and `herdr.tab`:
+each task session is started with `herdr.space=<space>` (one space per clone) and `herdr.tab=<task>`
+(one tab per task). The app creates a space or a tab for an id it does not know (named after the
+terminal's folder), then adopts the terminal: it turns on the terminal's `keep`, which `hc kill` and
+`hc rm` still end and remove (checked with hc 0.1.23). Closing its pane ends the terminal: a **Task
+session settled** event. On failure, `hc` exits non-zero with the error at `.error.kind`
 (`not_found`: no such terminal; `blocked`: it waits for the human).
 **hc check**: `hc server status` succeeds; the state call runs it. When it does not, when the state
 call fails, or when an `hc` command fails with another error kind than `not_found` or `blocked`
