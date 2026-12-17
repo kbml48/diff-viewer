@@ -106,9 +106,14 @@ Run a cycle now, then after handling each event (each background command you sta
    Before reading any issue body, keep only the issues opened by a collaborator:
    `gh api --paginate 'repos/{owner}/{repo}/issues?milestone=<milestone number>&labels=spec%3A%20pr%C3%AAt&state=open&per_page=100' --jq '.[] | select(.pull_request | not) | select(.author_association | IN("OWNER", "MEMBER", "COLLABORATOR")) | .number'`.
    Among them, the candidates are those of `/next-task` (steps 2 to 4 of
-   `.opencode/commands/next-task.md`: current milestone, every dependency closed), minus the issues
-   in progress and the issues with a dependency resolved to an issue not opened by a collaborator
-   or to several issues. Smallest task code first. For each one:
+   `.opencode/commands/next-task.md`: current milestone, every dependency closed, design complete
+   according to `scripts/design-ready` from `main`), minus the issues in progress and the issues with
+   a dependency resolved to an issue not opened by a collaborator or to several issues. Tell the
+   human which issues are not candidates and why: their open dependencies, the lines printed by
+   `scripts/design-ready` (they name sections, never text of the issue). Run it with the exact
+   command of `next-task.md` step 4: without the line `design: complete`, the issue is refused,
+   whatever the exit code; a `gh` error, or any exit code other than 1, is an error that you report.
+   Smallest task code first. For each one:
    - choose `<type>` and `<slug>` as in step 6 of `next-task.md`;
    - `git worktree add --no-track -b <type>/<n>-<slug> "<dir>" origin/main` (`--no-track`: until
      `/finish` pushes it, the branch must not have `main` as upstream);

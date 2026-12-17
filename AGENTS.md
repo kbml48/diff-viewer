@@ -14,6 +14,13 @@ Components, shared model, invariants and criticality map: `ARCHITECTURE.md` (rea
 
 - Only take an issue labelled **`spec: prêt`** whose dependencies (listed in the issue) are closed.
   If the issue is unclear or too big, stop and say so in the issue instead of guessing.
+- **`spec: prêt` means "design validated by the human"**: the issue has the sections `## Fichiers`,
+  `## Invariants` and `## Zones critiques` of `.github/ISSUE_TEMPLATE/step.md`, checked by
+  `scripts/design-ready`. To change a validated issue, remove the label first, then put it back.
+  The PR is reviewed against that design:
+  - a **minor** deviation (an extra file, a different name) is listed in the PR description;
+  - a **structural** deviation (another approach, an invariant changed or dropped) stops the task as
+    blocked: the human fixes the design in the issue and puts the label back.
 - Stay within the issue scope ("Contenu" / "Hors contenu"). Anything else you notice
   (bug, refactoring, missing feature) becomes a **new issue**, never an addition to the PR.
 - Decisions taken during the session are written down in the issue, the PR description or a commit
@@ -109,8 +116,9 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   answer: the orchestrator comments on the issue and waits. A rejected request stops the task as
   blocked.
 - `/next-task [issue number]`: picks the next `spec: prêt` issue of the current milestone whose
-  dependencies are closed, asks for confirmation and creates its branch from `origin/main` in the
-  current checkout, which may be a worktree. For working by hand, without the orchestrator.
+  dependencies are closed and whose design is complete (`scripts/design-ready`), asks for
+  confirmation and creates its branch from `origin/main` in the current checkout, which may be a
+  worktree. For working by hand, without the orchestrator.
 - `/finish`: runs `scripts/check all`, then `scripts/mutation` once per task, before the PR exists
   (not a contract step: each surviving mutant gets a test or is accepted with a reason in the PR), the
   `reviewer` sub-agent, loops until everything is OK, writes the execution report from
