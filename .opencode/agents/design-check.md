@@ -15,12 +15,14 @@ permissions:
   - { action: shell, resource: "git log *", effect: allow }
   - { action: shell, resource: "git diff *", effect: allow }
   - { action: shell, resource: "git show *", effect: allow }
-  - { action: shell, resource: "gh issue view *", effect: allow }
-  # The comments are not part of the validated design, and on a public repository anyone can write
-  # one: keep them out of the agent's context. `--web` would open a browser.
-  - { action: shell, resource: "gh issue view *comments*", effect: deny }
+  # Only the issue body: the comments are not part of the validated design, and on a public
+  # repository anyone can write one. The allowed form is the JSON one, and the flags that would add
+  # the comments (`--comments`, `-c`) or open a browser (`--web`, `-w`) are denied even before it.
+  - { action: shell, resource: "gh issue view * --json title,body", effect: allow }
+  - { action: shell, resource: "*comments*", effect: deny }
+  - { action: shell, resource: "gh issue view *-c *", effect: deny }
   - { action: shell, resource: "gh issue view *--web*", effect: deny }
-  - { action: shell, resource: "gh issue view *-w*", effect: deny }
+  - { action: shell, resource: "gh issue view *-w *", effect: deny }
   # `--output` and redirections would let a command write a file (this also blocks `2>&1`).
   - { action: shell, resource: "*--output*", effect: deny }
   - { action: shell, resource: "*>*", effect: deny }
