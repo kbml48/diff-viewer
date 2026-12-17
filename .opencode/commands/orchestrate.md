@@ -19,15 +19,20 @@ the repository, in `<root>/../$(basename <root>).worktrees/<number>-<slug>`; `op
 of your shell; `hc` (herdr-core) likewise, or `~/.local/bin/hc`; `<me>` = `gh api user --jq .login`;
 `<task>` = `<repo>-<hash>-task-<n>`, the `hc` name of issue `<n>`, printed by the state call
 (`scripts/orchestrator-state` defines it: `<hash>` comes from `<root>`, so that two clones with the
-same folder name never share a terminal or a session).
+same folder name never share a terminal or a session); `<space>` = `<task>` without its `-task-<n>`
+suffix, the Herdr space of the clone's task sessions.
 
 Task sessions are opencode TUIs run by herdr-core, so that the human can see, open and answer them
 from the Herdr app (desktop or phone). Each one is the herdr-core terminal named `<task>`, running
 the opencode session `ses_<task>`: you choose that ID, and `opencode --session` creates the session
 or resumes it with its context. opencode reports its state to herdr-core itself. `hc` prints JSON:
 `hc get <task>` gives `.state` (`live` or `finished`) and `.status.state` (`idle`, `working`,
-`blocked`, `done` or `error`; `null` when nothing was reported). On failure, `hc` exits non-zero
-with the error at `.error.kind` (`not_found`: no such terminal; `blocked`: it waits for the human).
+`blocked`, `done` or `error`; `null` when nothing was reported). The phone app lists every agent of
+the core, but the desktop app only shows terminals labelled with one of its spaces: each task session
+is started with `herdr.space=<space>` (one space per clone) and `herdr.tab=<task>` (one tab per
+task). The desktop app then adopts it (it turns on its `keep`), and closing its pane ends it: a
+**Task session settled** event. On failure, `hc` exits non-zero with the error at `.error.kind`
+(`not_found`: no such terminal; `blocked`: it waits for the human).
 **hc check**: `hc server status` succeeds; the state call runs it. When it does not, when the state
 call fails, or when an `hc` command fails with another error kind than `not_found` or `blocked`
 outside **Prompt** step 1, stop without changing anything more and tell the human, then to run
@@ -133,7 +138,7 @@ or, for a PR event, if the task session is running: the human is using it.
      is expected), then start it, which resumes `ses_<task>` with its context (a human viewing a
      `done` or `error` session in the app sees it restart; the context is kept, but a draft they
      were typing is lost: accepted, since `hc send` never types into such a session):
-     `hc run --bg --no-parent --name <task> --cwd "<dir>" -- opencode --session ses_<task>`
+     `hc run --bg --no-parent --name <task> --cwd "<dir>" --label herdr.space=<space> --label herdr.tab=<task> -- opencode --session ses_<task>`
      (`--no-parent`: if you run in an `hc` terminal, it would end with you). Its status is `null`
      until opencode reports one: poll `hc get <task>` every 2 seconds, for at most 120 seconds, until
      it has a status. Never pass `--auto`: permission requests must reach the human. By the result:
