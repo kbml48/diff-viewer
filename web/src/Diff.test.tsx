@@ -38,8 +38,14 @@ async function renderDiff(body: FileDiff | Response) {
 const press = (key: string, init = {}) =>
   fireEvent.keyDown(document.body, { key, ...init });
 
+const LAYOUT_KEY = "diffview.diffLayout";
+const toggle = () => screen.getByRole("button", { name: "Side by side" });
+const rowTexts = () => screen.getAllByRole("row").map((row) => row.textContent);
+
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  localStorage.clear();
 });
 
 describe("Diff", () => {
@@ -59,17 +65,107 @@ describe("Diff", () => {
     expect(rows[3]).toHaveClass("line--addition");
   });
 
-  it("shows no table for a binary file or a file only renamed", async () => {
-    const binary = { ...diff, isBinary: true, oldPath: "old.ts", hunks: [] };
-    const page = await renderDiff(binary);
-    expect(screen.getByText(/Binary file/)).toBeInTheDocument();
-    expect(screen.getByText("old.ts")).toBeInTheDocument();
+  it.each(["unified", "split"])(
+    "shows no table for a binary file or a file only renamed (%s)",
+    async (layout) => {
+      localStorage.setItem(LAYOUT_KEY, layout);
+      const binary = { ...diff, isBinary: true, oldPath: "old.ts", hunks: [] };
+      const page = await renderDiff(binary);
+      expect(screen.getByText(/Binary file/)).toBeInTheDocument();
+      expect(screen.getByText("old.ts")).toBeInTheDocument();
+      page.unmount();
+
+      await renderDiff({ ...diff, hunks: [] });
+      expect(screen.getByText(/No line changed/)).toBeInTheDocument();
+      expect(screen.queryByText(/Renamed from/)).not.toBeInTheDocument();
+      expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    },
+  );
+
+  it("shows the split view in two aligned columns", async () => {
+    await renderDiff(diff);
+    fireEvent.click(toggle());
+
+    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    expect(rowTexts()).toEqual([
+      "@@ -1,2 +1,2 @@",
+      "1  context1  context",
+      "2−deleted  deletion2+added  addition (no newline at end of file)",
+      "@@ -9 +9 @@ f()",
+    ]);
+    const classes = screen
+      .getAllByRole("row")
+      .map((row) => [...row.querySelectorAll("td")].map((td) => td.className));
+    expect(classes[2]).toEqual([
+      "number",
+      "line--deletion",
+      "number",
+      "line--addition",
+    ]);
+    expect(screen.getAllByRole("cell")[0]).toHaveAttribute("colspan", "4");
+  });
+
+  it("renders the lines as text in the split view", async () => {
+    localStorage.setItem(LAYOUT_KEY, "split");
+    const html = "<b>x</b>";
+    await renderDiff({
+      ...diff,
+      hunks: [
+        {
+          header: `@@ ${html} @@`,
+          lines: [{ ...line("deletion", 1, null), text: html }],
+        },
+      ],
+    });
+    expect(screen.getByText(`@@ ${html} @@`)).toBeInTheDocument();
+    expect(rowTexts()[1]).toBe(`1−deleted ${html}`);
+    expect(document.querySelector("b")).toBeNull();
+  });
+
+  it("shows the unified view unless the split view was chosen", async () => {
+    for (const stored of [null, "sideways"]) {
+      if (stored) localStorage.setItem(LAYOUT_KEY, stored);
+      const page = await renderDiff(diff);
+      expect(toggle()).toHaveAttribute("aria-pressed", "false");
+      expect(rowTexts()).toHaveLength(5);
+      page.unmount();
+    }
+
+    const broken = () => {
+      throw new Error("storage disabled");
+    };
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(broken);
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(broken);
+    await renderDiff(diff);
+    expect(rowTexts()).toHaveLength(5);
+    fireEvent.click(toggle()); // the choice still applies to this file
+    expect(rowTexts()).toHaveLength(4);
+  });
+
+  it("remembers the split view across files", async () => {
+    const page = await renderDiff(diff);
+    fireEvent.click(toggle());
+    expect(localStorage.getItem(LAYOUT_KEY)).toBe("split");
     page.unmount();
 
-    await renderDiff({ ...diff, hunks: [] });
-    expect(screen.getByText(/No line changed/)).toBeInTheDocument();
-    expect(screen.queryByText(/Renamed from/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    await renderDiff(diff);
+    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    expect(rowTexts()).toHaveLength(4);
+    fireEvent.click(toggle());
+    expect(localStorage.getItem(LAYOUT_KEY)).toBe("unified");
+    expect(rowTexts()).toHaveLength(5);
+  });
+
+  it("moves between hunks in the split view", async () => {
+    localStorage.setItem(LAYOUT_KEY, "split");
+    await renderDiff(diff);
+    const [first, , , second] = screen.getAllByRole("row");
+    fireEvent.click(screen.getByRole("button", { name: /Next hunk/ }));
+    expect(first).toHaveFocus();
+    press("n");
+    expect(second).toHaveFocus();
+    fireEvent.click(screen.getByRole("button", { name: /Previous hunk/ }));
+    expect(first).toHaveFocus();
   });
 
   it("says when the diff cannot be loaded", async () => {
