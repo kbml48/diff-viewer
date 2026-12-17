@@ -247,6 +247,19 @@ code,
   background: #fdecea;
 }
 
+/* Two halves of the same width whatever the lines: long lines wrap as in the unified view. */
+.diff--split {
+  table-layout: fixed;
+}
+
+.diff--split .number-column {
+  width: 4.5rem;
+}
+
+.diff--split .empty {
+  background: #f6f8fa;
+}
+
 @media (max-width: 767.98px) {
   .workspace {
     display: block;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchDiff } from "./api/client.ts";
-import type { DiffLineKind, FileDiff } from "./api/types.ts";
+import type { DiffLine, DiffLineKind, FileDiff } from "./api/types.ts";
+import { splitRows } from "./splitRows.ts";
 
 type Load =
   | { state: "loading" }
@@ -16,7 +17,65 @@ const KINDS: Record<DiffLineKind, [marker: string, word: string]> = {
 
 type Action = (() => void) | undefined; // undefined: nowhere to go, the button is disabled
 
-// Content of the Diff tab: the unified diff of one file, read from /api/diff. The page keys it by path,
+// The layout is remembered in the browser. Unified is the default: an unknown value or a storage that
+// throws (disabled, private mode) falls back to it; a failed write only forgets the choice.
+type Layout = "unified" | "split";
+const LAYOUT_KEY = "diffview.diffLayout";
+function readLayout(): Layout {
+  try {
+    return localStorage.getItem(LAYOUT_KEY) === "split" ? "split" : "unified";
+  } catch {
+    return "unified";
+  }
+}
+function writeLayout(layout: Layout) {
+  try {
+    localStorage.setItem(LAYOUT_KEY, layout);
+  } catch {
+    // the choice still applies to this file
+  }
+}
+
+// The content of a line cell, shared by both layouts.
+function LineContent({ line }: { line: DiffLine }) {
+  return (
+    <>
+      <span aria-hidden="true">{KINDS[line.kind][0]}</span>
+      <span className="sr-only">{KINDS[line.kind][1]}</span>
+      {line.text}
+      {line.noNewlineAtEnd && <small> (no newline at end of file)</small>}
+    </>
+  );
+}
+
+// One side of a split row: its line number and its line, or two empty cells.
+function SplitSide({
+  line,
+  side,
+}: {
+  line: DiffLine | null;
+  side: "old" | "new";
+}) {
+  if (!line)
+    return (
+      <>
+        <td className="number empty" />
+        <td className="empty" />
+      </>
+    );
+  return (
+    <>
+      <td className="number">
+        {side === "old" ? line.oldNumber : line.newNumber}
+      </td>
+      <td className={`line--${line.kind}`}>
+        <LineContent line={line} />
+      </td>
+    </>
+  );
+}
+
+// Content of the Diff tab: the diff of one file, unified or side by side, read from /api/diff. The page keys it by path,
 // so a new file starts again from "loading" and from no current hunk. Diff lines are repository
 // content: rendered as text, never as HTML; no syntax highlighting in V1.
 export function Diff(props: {
@@ -27,6 +86,8 @@ export function Diff(props: {
   const { path } = props;
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [hunk, setHunk] = useState(-1); // none yet: "Next hunk" goes to the first one
+  const [layout, setLayout] = useState(readLayout);
+  const split = layout === "split";
   const root = useRef<HTMLDivElement>(null);
   const hunkHeaders = useRef<(HTMLTableRowElement | null)[]>([]);
 
@@ -96,6 +157,17 @@ export function Diff(props: {
             {label} <kbd aria-hidden="true">{key}</kbd>
           </button>
         ))}
+        <button
+          type="button"
+          aria-pressed={split}
+          onClick={() => {
+            const chosen = split ? "unified" : "split";
+            writeLayout(chosen);
+            setLayout(chosen);
+          }}
+        >
+          Side by side
+        </button>
       </div>
       {load.state === "loading" && <p>Loading the diff…</p>}
       {load.state === "failed" && (
@@ -112,7 +184,18 @@ export function Diff(props: {
         ) : load.diff.hunks.length === 0 ? (
           <p>No line changed: the file was only renamed or its mode changed.</p>
         ) : (
-          <table className="diff" aria-label={`Diff of ${path}`}>
+          <table
+            className={split ? "diff diff--split" : "diff"}
+            aria-label={`Diff of ${path}`}
+          >
+            {split && (
+              <colgroup>
+                <col className="number-column" />
+                <col />
+                <col className="number-column" />
+                <col />
+              </colgroup>
+            )}
             {load.diff.hunks.map((hunk, index) => (
               <tbody key={index}>
                 <tr
@@ -122,22 +205,24 @@ export function Diff(props: {
                     hunkHeaders.current[index] = row;
                   }}
                 >
-                  <td colSpan={3}>{hunk.header}</td>
+                  <td colSpan={split ? 4 : 3}>{hunk.header}</td>
                 </tr>
-                {hunk.lines.map((line, lineIndex) => (
-                  <tr key={lineIndex} className={`line--${line.kind}`}>
-                    <td className="number">{line.oldNumber}</td>
-                    <td className="number">{line.newNumber}</td>
-                    <td>
-                      <span aria-hidden="true">{KINDS[line.kind][0]}</span>
-                      <span className="sr-only">{KINDS[line.kind][1]}</span>
-                      {line.text}
-                      {line.noNewlineAtEnd && (
-                        <small> (no newline at end of file)</small>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                {split
+                  ? splitRows(hunk.lines).map((row, rowIndex) => (
+                      <tr key={rowIndex}>
+                        <SplitSide line={row.old} side="old" />
+                        <SplitSide line={row.new} side="new" />
+                      </tr>
+                    ))
+                  : hunk.lines.map((line, lineIndex) => (
+                      <tr key={lineIndex} className={`line--${line.kind}`}>
+                        <td className="number">{line.oldNumber}</td>
+                        <td className="number">{line.newNumber}</td>
+                        <td>
+                          <LineContent line={line} />
+                        </td>
+                      </tr>
+                    ))}
               </tbody>
             ))}
           </table>
