@@ -181,12 +181,19 @@ describe("Diff", () => {
     expect(second).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: /Previous hunk/ }));
     expect(first).toHaveFocus();
+    press("n");
+    press("p");
+    expect(first).toHaveFocus();
   });
 
-  it("says when the diff cannot be loaded", async () => {
-    await renderDiff(new Response(null, { status: 500 }));
-    expect(screen.getByRole("alert")).toHaveTextContent("answered 500");
-  });
+  it.each(["unified", "split"])(
+    "says when the diff cannot be loaded (%s)",
+    async (layout) => {
+      localStorage.setItem(LAYOUT_KEY, layout);
+      await renderDiff(new Response(null, { status: 500 }));
+      expect(screen.getByRole("alert")).toHaveTextContent("answered 500");
+    },
+  );
 
   it("moves between hunks by button and by key", async () => {
     const page = await renderDiff(diff);
