@@ -119,6 +119,11 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   dependencies are closed and whose design is complete (`scripts/design-ready`), asks for
   confirmation and creates its branch from `origin/main` in the current checkout, which may be a
   worktree. For working by hand, without the orchestrator.
+- `/design <issue numbers>`: drafts the design of the issues of a feature (`## Fichiers`, `## Invariants`
+  with a test each, `## Zones critiques`, size; above 200 lines, a proposed split instead) and the overview
+  in their parent issue, created when missing. It shows everything to the human and writes to GitHub only
+  after their explicit agreement, checks each step body with `scripts/design-ready`, and never adds `spec: prêt`:
+  the human adds it after reviewing the design.
 - `/finish`: runs `scripts/check all`, then `scripts/mutation` once per task, before the PR exists
   (not a contract step: each surviving mutant gets a test or is accepted with a reason in the PR), the
   `reviewer` sub-agent, loops until everything is OK, then the `design-check` sub-agent, writes the
