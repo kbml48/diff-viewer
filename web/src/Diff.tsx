@@ -75,7 +75,7 @@ function SplitSide({
   );
 }
 
-// Content of the Diff tab: the unified diff of one file, read from /api/diff. The page keys it by path,
+// Content of the Diff tab: the diff of one file, unified or side by side, read from /api/diff. The page keys it by path,
 // so a new file starts again from "loading" and from no current hunk. Diff lines are repository
 // content: rendered as text, never as HTML; no syntax highlighting in V1.
 export function Diff(props: {
