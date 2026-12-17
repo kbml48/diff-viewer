@@ -27,6 +27,11 @@
   <ItemGroup>
     <None Include="../../.diffview.yml" Link=".diffview.yml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- The pull request template must keep the sections that finish.md fills. -->
+  <ItemGroup>
+    <None Include="../../.github/pull_request_template.md" Link=".github/pull_request_template.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../.opencode/commands/finish.md" Link=".opencode/commands/finish.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
   <!-- The script tests run the scripts on temporary repositories. -->
   <ItemGroup>
     <None Include="../../scripts/review-map" Link="scripts/review-map" CopyToOutputDirectory="PreserveNewest" />
