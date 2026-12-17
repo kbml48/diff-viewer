@@ -121,12 +121,18 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   worktree. For working by hand, without the orchestrator.
 - `/finish`: runs `scripts/check all`, then `scripts/mutation` once per task, before the PR exists
   (not a contract step: each surviving mutant gets a test or is accepted with a reason in the PR), the
-  `reviewer` sub-agent, loops until everything is OK, writes the execution report from
-  `scripts/diffview report --template`, verifies it with `scripts/diffview check` and opens the PR
-  with `Closes #<issue number>`.
+  `reviewer` sub-agent, loops until everything is OK, then the `design-check` sub-agent, writes the
+  execution report from `scripts/diffview report --template`, verifies it with `scripts/diffview check`
+  and opens the PR with `Closes #<issue number>`.
 - `reviewer`: read-only sub-agent for the `code-review` step (file reads, `git log`, `git diff`);
   it only receives the base branch. It runs on `claude-agent/opus` at the default variant, never the
   parent session's `high`: that provider and model must be configured in opencode.
+- `design-check`: read-only sub-agent of `/finish`, after the review (a convention of this repository,
+  not a contract step). It receives the base branch and the issue number, reads the issue body
+  (`gh issue view`, never its comments) and the branch, and lists the deviations from the design, the
+  test of each `INV-n` and the excerpts of the critical zones, which fill the PR. Its verdict
+  `écart structurant` (including an invariant without test) stops the task as blocked. Same model as
+  `reviewer`.
 - `frontend-design` skill (`.opencode/skills/frontend-design/`): visual design guidance, load it before
   building or reshaping UI in `web/`. Its "client" and "brief" are the issue: confirm or record design
   choices there, not in the conversation. diffview is a local review tool, not a landing page: apply its
