@@ -260,7 +260,27 @@ code,
   background: #f6f8fa;
 }
 
+/* Phone layout. Same query as NARROW_SCREEN in narrow.ts, which also drops the split view of the diff. */
 @media (max-width: 767.98px) {
+  .banner {
+    gap: 0 0.75rem;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .banner h1 {
+    margin: 0.25rem 0;
+    font-size: 1rem;
+  }
+
+  .banner p {
+    margin: 0.25rem 0;
+  }
+
+  .alert {
+    gap: 0 0.5rem;
+    padding: 0.2rem 0.5rem;
+  }
+
   .workspace {
     display: block;
   }
@@ -271,7 +291,21 @@ code,
 
   .picker {
     display: grid;
-    padding: 0.5rem 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    padding: 0.5rem;
+  }
+
+  /* Without it a select is as wide as its longest option, and a long path widens the page. */
+  .picker select {
+    width: 100%;
+  }
+
+  [role="tab"] {
+    padding: 0.3rem 0.5rem;
+  }
+
+  [role="tabpanel"] {
+    padding: 0 0.5rem;
   }
 }
 
