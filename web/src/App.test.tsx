@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChangedFile, Finding, Summary } from "./api/types.ts";
 import { App } from "./App.tsx";
+import { setNarrowScreen } from "./test-setup.ts";
 
 const finding = (
   severity: Finding["severity"],
@@ -76,6 +77,16 @@ async function renderLoaded(body: Summary) {
   );
   render(<App />);
   return screen.findByRole("banner");
+}
+
+// Below 768 px the view only changes its layout: the same test, run on both screens, shows that no
+// file, alert or tab is dropped or reordered.
+function onBothScreens(name: string, test: () => Promise<void>) {
+  it(`${name} (wide screen)`, test);
+  it(`${name} (narrow screen)`, async () => {
+    setNarrowScreen(true);
+    await test();
+  });
 }
 
 afterEach(() => {
@@ -155,7 +166,7 @@ describe("App", () => {
     },
   );
 
-  it("lists the flagged files first, by their strongest alert, the others in Git order", async () => {
+  async function listsFlaggedFilesFirst() {
     const split = [
       finding("failure", "too big", "Dockerfile"),
       finding("info", "informative", "README.md"),
@@ -192,9 +203,13 @@ describe("App", () => {
       "src/a.ts",
       "README.md",
     ]);
-  });
+  }
+  onBothScreens(
+    "lists the flagged files first, by their strongest alert, the others in Git order",
+    listsFlaggedFilesFirst,
+  );
 
-  it("shares the selected file between the list, the picker and the Diff tab", async () => {
+  async function sharesSelectedFile() {
     await renderLoaded(summary);
     const diff = screen.getByRole("tabpanel", { name: "Diff" });
     const picker = screen.getByRole("combobox", { name: "File" });
@@ -211,7 +226,11 @@ describe("App", () => {
 
     fireEvent.change(picker, { target: { value: "src/a.ts" } });
     expect(within(diff).getByRole("heading")).toHaveTextContent("src/a.ts");
-  });
+  }
+  onBothScreens(
+    "shares the selected file between the list, the picker and the Diff tab",
+    sharesSelectedFile,
+  );
 
   it("reflects the selected file in the URL and follows the Back button", async () => {
     window.history.replaceState(null, "", "/?file=src%2Fa.ts");

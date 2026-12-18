@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { DiffLine, FileDiff } from "./api/types.ts";
 import { Diff } from "./Diff.tsx";
+import { setNarrowScreen } from "./test-setup.ts";
 
 const line = (kind: DiffLine["kind"], old: number | null, now: number | null) =>
   ({ kind, oldNumber: old, newNumber: now, text: ` ${kind}` }) as DiffLine;
@@ -169,6 +170,32 @@ describe("Diff", () => {
     fireEvent.click(toggle());
     expect(localStorage.getItem(LAYOUT_KEY)).toBe("unified");
     expect(rowTexts()).toHaveLength(5);
+  });
+
+  it("shows only the unified view on a narrow screen", async () => {
+    localStorage.setItem(LAYOUT_KEY, "split");
+    setNarrowScreen(true);
+    await renderDiff(diff);
+
+    expect(
+      screen.queryByRole("button", { name: "Side by side" }),
+    ).not.toBeInTheDocument();
+    expect(rowTexts()).toHaveLength(5);
+    expect(screen.getAllByRole("cell")[0]).toHaveAttribute("colspan", "3");
+  });
+
+  it("restores the split view when the screen widens", async () => {
+    localStorage.setItem(LAYOUT_KEY, "split");
+    await renderDiff(diff);
+    expect(rowTexts()).toHaveLength(4);
+
+    setNarrowScreen(true);
+    expect(rowTexts()).toHaveLength(5);
+    expect(localStorage.getItem(LAYOUT_KEY)).toBe("split");
+
+    setNarrowScreen(false);
+    expect(toggle()).toHaveAttribute("aria-pressed", "true");
+    expect(rowTexts()).toHaveLength(4);
   });
 
   it("moves between hunks in the split view", async () => {
