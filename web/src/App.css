@@ -231,6 +231,7 @@ code,
 .diff .number {
   padding: 0 0.5rem;
   text-align: right;
+  white-space: nowrap; /* on a narrow screen only the line text wraps, never a number */
 }
 
 .diff .number,
@@ -279,6 +280,7 @@ code,
   .alert {
     gap: 0 0.5rem;
     padding: 0.2rem 0.5rem;
+    overflow-wrap: anywhere; /* a message holding a long path must not widen the page */
   }
 
   .workspace {
@@ -306,6 +308,10 @@ code,
 
   [role="tabpanel"] {
     padding: 0 0.5rem;
+  }
+
+  .diff .number {
+    padding: 0 0.25rem;
   }
 }
 
