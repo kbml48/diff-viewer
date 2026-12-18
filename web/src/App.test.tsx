@@ -79,8 +79,8 @@ async function renderLoaded(body: Summary) {
   return screen.findByRole("banner");
 }
 
-// Below 768 px the view only changes its layout: the same test, run on both screens, shows that no
-// file, alert or tab is dropped or reordered.
+// Below 768 px the view only changes its layout. jsdom applies no CSS, so running the same test on both
+// screens checks what the components render: no file, alert or tab is dropped or reordered by them.
 function onBothScreens(name: string, test: () => Promise<void>) {
   it(`${name} (wide screen)`, test);
   it(`${name} (narrow screen)`, async () => {

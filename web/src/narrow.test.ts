@@ -1,9 +1,13 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderHook } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NARROW_SCREEN, useNarrowScreen } from "./narrow.ts";
 import { setNarrowScreen } from "./test-setup.ts";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("useNarrowScreen", () => {
   it("uses the breakpoint of App.css", () => {
@@ -22,6 +26,5 @@ describe("useNarrowScreen", () => {
     expect(result.current).toBe(true);
     setNarrowScreen(false);
     expect(result.current).toBe(false);
-    matchMedia.mockRestore();
   });
 });
