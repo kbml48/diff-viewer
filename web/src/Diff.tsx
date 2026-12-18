@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fetchDiff } from "./api/client.ts";
 import type { DiffLine, DiffLineKind, FileDiff } from "./api/types.ts";
+import { useNarrowScreen } from "./narrow.ts";
 import { splitRows } from "./splitRows.ts";
 
 type Load =
@@ -87,7 +88,10 @@ export function Diff(props: {
   const [load, setLoad] = useState<Load>({ state: "loading" });
   const [hunk, setHunk] = useState(-1); // none yet: "Next hunk" goes to the first one
   const [layout, setLayout] = useState(readLayout);
-  const split = layout === "split";
+  // A phone has no room for two columns: the unified view is forced, but the stored choice is kept
+  // for when the screen widens again.
+  const narrow = useNarrowScreen();
+  const split = layout === "split" && !narrow;
   const root = useRef<HTMLDivElement>(null);
   const hunkHeaders = useRef<(HTMLTableRowElement | null)[]>([]);
 
@@ -157,17 +161,19 @@ export function Diff(props: {
             {label} <kbd aria-hidden="true">{key}</kbd>
           </button>
         ))}
-        <button
-          type="button"
-          aria-pressed={split}
-          onClick={() => {
-            const chosen = split ? "unified" : "split";
-            writeLayout(chosen);
-            setLayout(chosen);
-          }}
-        >
-          Side by side
-        </button>
+        {!narrow && (
+          <button
+            type="button"
+            aria-pressed={split}
+            onClick={() => {
+              const chosen = split ? "unified" : "split";
+              writeLayout(chosen);
+              setLayout(chosen);
+            }}
+          >
+            Side by side
+          </button>
+        )}
       </div>
       {load.state === "loading" && <p>Loading the diff…</p>}
       {load.state === "failed" && (
