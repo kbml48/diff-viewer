@@ -23,8 +23,19 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
    `gh issue view <n> --json title,body,labels,milestone,comments --jq '{title, body, labels: [.labels[].name], milestone: .milestone.title, comments: [.comments[] | select(.authorAssociation | IN("OWNER", "MEMBER", "COLLABORATOR")) | {author: .author.login, body}]}'`.
    Then read `SPEC-V1.md`, `ARCHITECTURE.md` (its invariants and its criticality map),
    `.github/ISSUE_TEMPLATE/step.md` and the code each issue touches, with its tests.
-3. Draft, in French, for each issue, the sections of `.github/ISSUE_TEMPLATE/step.md`, with their
-   titles unchanged:
+3. Grill the human before drafting: load the `grilling` skill and follow it. Build its design tree
+   from what step 2 read: the decisions the issues, the documents and the code leave open (files,
+   approach, invariants and their tests, critical zones, split). Ask its rounds as text, in the
+   format of the skill, never with the question tool, which is kept for the agreement of step 6.
+   Look facts up yourself or with the read-only `explore` sub-agent; the human only decides. While
+   grilling, write nothing: no file of the repository, no draft, nothing in GitHub. The grilling
+   ends when the human confirms the shared understanding, or says to draft now
+   (« rédige maintenant »): each open question then takes its recommended answer, noted as an
+   unconfirmed recommendation for step 6.
+4. Draft, in French, for each issue, the sections of `.github/ISSUE_TEMPLATE/step.md`, with their
+   titles unchanged, and record every decision of step 3 in the bodies, never only in the
+   conversation: under `## Contexte` (« décisions déjà actées ») of the issue it concerns, or in the
+   common approach of the parent when it applies to several issues:
    - `## Fichiers`: every file created or modified, with its role, from the code you read;
    - `## Invariants`: one line per invariant, `INV-<n> : <énoncé> — test : <nom du test>`, every
      invariant with a test (an existing one, or one to create, named); the invariants of
@@ -36,7 +47,7 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
    Keep every other section of the body as it is; correct one only to point out a contradiction
    with the code, and say so. An issue estimated above 200 lines is too big: do not draft its
    design; propose a split instead (parts of at most 200 lines, their content, order and
-   dependencies), which the human makes before running `/design` again on the parts. Steps 4 to 6
+   dependencies), which the human makes before running `/design` again on the parts. Steps 5 to 7
    leave such an issue out (no draft, no edit, no sub-issue link); stop after showing the proposed
    splits if every issue is left out.
    Draft the parent issue too, in French: the common goal, the common approach (shared model,
@@ -46,21 +57,23 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
    `<series>` being the letter of its issues' codes without a number (`[D]` for `D1`, `D2`…), so that
    no dependency code designates it; ask the human for the title when the issues have no code or
    codes of different series.
-4. Write the drafts outside the working tree, in `<drafts>` =
+5. Write the drafts outside the working tree, in `<drafts>` =
    `$(git rev-parse --git-common-dir)/diffview/design-<first number>`, `<first number>` being the
    first of `$ARGUMENTS` (worktrees share that directory): stop if it already exists, another
    `/design` may be using it; otherwise create it. Name them `<n>.md` for an issue, `parent.md` for
    the parent, and `parent-title.txt` and `milestone.txt` for a new parent. Check every draft except
    the parent's: `node -e "$(git show origin/main:scripts/design-ready)" < <file>` must exit with 0
    **and** print `design: complete`. Fix the draft until it does.
-5. Show the human everything: each full body, the parent issue and its title, the proposed splits
-   and the decisions you took with their reasons. Then ask, with the question tool, whether to
+6. Show the human everything: each full body, the parent issue and its title, the proposed splits
+   and the decisions you took with their reasons. List apart, each marked « recommandation non
+   confirmée », the recommended answers taken without the human's confirmation (step 3), so that
+   they confirm or correct them before agreeing. Then ask, with the question tool, whether to
    write it to GitHub. **Nothing is written to GitHub without that explicit agreement**: no
    `gh issue edit`, `gh issue create`, comment or sub-issue link before it. Apply the human's
-   corrections, check again (step 4) and ask again. An answer other than an agreement is not one;
+   corrections, check again (step 5) and ask again. An answer other than an agreement is not one;
    without an answer, stop and give the human the path of `<drafts>`, which they delete before
    running `/design` again on the same first issue.
-6. Once agreed, read the body and labels of every issue to edit again: stop, without writing
+7. Once agreed, read the body and labels of every issue to edit again: stop, without writing
    anything, if a body changed since step 2 or one is labelled `spec: prêt`. Then write exactly what
    was shown: `gh issue edit <n> --body-file <drafts>/<n>.md` for each issue drafted, and for an
    existing parent with `parent.md`;
@@ -74,7 +87,7 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
    fails, stop: keep `<drafts>` and tell the human what was already written and what was not.
    Read every step body back (not the parent's) and check it again:
    `bash -o pipefail -c 'gh issue view <n> --json body --jq .body | node -e "$(git show origin/main:scripts/design-ready)"'`.
-7. Delete `<drafts>` (`rm -r <drafts>`: `rm -rf` is denied) and give the human the issues written,
+8. Delete `<drafts>` (`rm -r <drafts>`: `rm -rf` is denied) and give the human the issues written,
    with the result of `scripts/design-ready` for each step issue, and remind them that the issues become candidates for
    `/next-task` and `/orchestrate` only once they add `spec: prêt`, and that GitHub does not close a
    parent issue when its sub-issues are closed.
