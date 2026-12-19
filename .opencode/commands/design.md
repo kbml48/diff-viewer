@@ -48,7 +48,8 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
      map of `ARCHITECTURE.md` decides what is critical); `Aucune` only when nothing is;
    - `## Taille estimée`: changed lines, lockfiles excluded.
 
-   Keep every other section of the body as it is; correct one only to point out a contradiction
+   Keep every other section of the body as it is, except `## Contexte`, completed with the decisions
+   of step 3; correct one only to point out a contradiction
    with the code, and say so. An issue estimated above 200 lines is too big: do not draft its
    design; propose a split instead (parts of at most 200 lines, their content, order and
    dependencies), which the human makes before running `/design` again on the parts. Steps 5 to 7
@@ -71,7 +72,8 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
 6. Show the human everything: each full body, the parent issue and its title, the proposed splits
    and the decisions you took with their reasons. List apart, each marked « recommandation non
    confirmée », the recommended answers taken without the human's confirmation (step 3), so that
-   they confirm or correct them before agreeing. Then ask, with the question tool, whether to
+   they confirm or correct them before agreeing; an agreement that does not confirm them keeps the
+   mark in the bodies written. Then ask, with the question tool, whether to
    write it to GitHub. **Nothing is written to GitHub without that explicit agreement**: no
    `gh issue edit`, `gh issue create`, comment or sub-issue link before it. Apply the human's
    corrections, check again (step 5) and ask again. An answer other than an agreement is not one;
