@@ -119,9 +119,12 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   dependencies are closed and whose design is complete (`scripts/design-ready`), asks for
   confirmation and creates its branch from `origin/main` in the current checkout, which may be a
   worktree. For working by hand, without the orchestrator.
-- `/design <issue numbers>`: drafts the design of the issues of a feature (`## Fichiers`, `## Invariants`
+- `/design <issue numbers>`: first grills the human (`grilling` skill) on the decisions the issues and
+  the code leave open, then drafts the design of the issues of a feature (`## Fichiers`, `## Invariants`
   with a test each, `## Zones critiques`, size; above 200 lines, a proposed split instead) and the overview
-  in their parent issue, created when missing. It shows everything to the human and writes to GitHub only
+  in their parent issue, created when missing. Each decision goes in `## Contexte` or the parent's common
+  approach; if the human says to draft now, open questions take the recommended answer and are listed as
+  unconfirmed before the agreement. It shows everything to the human and writes to GitHub only
   after their explicit agreement, checks each step body with `scripts/design-ready`, and never adds `spec: prêt`:
   the human adds it after reviewing the design.
 - `/finish`: runs `scripts/check all`, then `scripts/mutation` once per task, before the PR exists
@@ -144,6 +147,10 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   typography, restraint, accessibility and writing guidance; ignore what is about heroes or marketing copy.
   Verbatim copy of `skills/frontend-design` from `anthropics/skills` at commit
   `41bbe19d1a1a7eaab5e7bb9050a417e5c6cffc8f` (Apache-2.0): update it by copying a newer commit, never by hand.
+- `grilling` skill (`.opencode/skills/grilling/`): interviews the human in rounds of numbered questions,
+  each with a recommended answer, until a shared understanding; step 3 of `/design`. Verbatim copy of
+  `skills/productivity/grilling/SKILL.md` and the root `LICENSE` (MIT) of `mattpocock/skills` at commit
+  `6634aff3416b6cd9cc6ac825ab68349096ff35eb`: update it by copying a newer commit, never by hand.
 - Permissions: `git push --force` and pushes to `main` are denied, so is `rm -rf`;
   editing a control file asks for confirmation. Shell rules match the command text, so they are
   best effort (a bare `git push` while on `main` is not caught): the protection of `main` stays the barrier.
