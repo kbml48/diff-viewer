@@ -31,11 +31,14 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
    grilling, write nothing: no file of the repository, no draft, nothing in GitHub. The grilling
    ends when the human confirms the shared understanding, or says to draft now
    (« rédige maintenant »): each open question then takes its recommended answer, noted as an
-   unconfirmed recommendation for step 6.
+   unconfirmed recommendation for step 6. These two points (looking facts up yourself, drafting
+   before confirmation) override the skill, which stays a verbatim upstream copy.
 4. Draft, in French, for each issue, the sections of `.github/ISSUE_TEMPLATE/step.md`, with their
    titles unchanged, and record every decision of step 3 in the bodies, never only in the
    conversation: under `## Contexte` (« décisions déjà actées ») of the issue it concerns, or in the
-   common approach of the parent when it applies to several issues:
+   common approach of the parent when it applies to several issues. An unconfirmed recommendation
+   is recorded there followed by « (recommandation non confirmée) », a mark removed only once the
+   human confirms it at step 6:
    - `## Fichiers`: every file created or modified, with its role, from the code you read;
    - `## Invariants`: one line per invariant, `INV-<n> : <énoncé> — test : <nom du test>`, every
      invariant with a test (an existing one, or one to create, named); the invariants of
