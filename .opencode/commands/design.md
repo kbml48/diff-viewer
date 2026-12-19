@@ -27,12 +27,13 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
    from what step 2 read: the decisions the issues, the documents and the code leave open (files,
    approach, invariants and their tests, critical zones, split). Ask its rounds as text, in the
    format of the skill, never with the question tool, which is kept for the agreement of step 6.
-   Look facts up yourself or with the read-only `explore` sub-agent; the human only decides. While
-   grilling, write nothing: no file of the repository, no draft, nothing in GitHub. The grilling
-   ends when the human confirms the shared understanding, or says to draft now
-   (« rédige maintenant »): each open question then takes its recommended answer, noted as an
-   unconfirmed recommendation for step 6. These two points (looking facts up yourself, drafting
-   before confirmation) override the skill, which stays a verbatim upstream copy.
+   Look facts up yourself or with the read-only `explore` sub-agent (opencode's built-in one); the
+   decisions are the human's. While grilling, write nothing: no file of the repository, no draft,
+   nothing in GitHub. The grilling ends when the human confirms the shared understanding, or says to
+   draft now (« rédige maintenant »): each open question then takes its recommended answer, noted as
+   an unconfirmed recommendation for step 6. The skill stays a verbatim upstream copy, so this step
+   overrides two of its rules: facts may be looked up without a sub-agent, and « rédige maintenant »
+   allows drafting before the human confirms the shared understanding.
 4. Draft, in French, for each issue, the sections of `.github/ISSUE_TEMPLATE/step.md`, with their
    titles unchanged, and record every decision of step 3 in the bodies, never only in the
    conversation: under `## Contexte` (« décisions déjà actées ») of the issue it concerns, or in the
@@ -92,5 +93,6 @@ branches and do not modify files of the repository. Checked with gh 2.107.0 (`--
    `bash -o pipefail -c 'gh issue view <n> --json body --jq .body | node -e "$(git show origin/main:scripts/design-ready)"'`.
 8. Delete `<drafts>` (`rm -r <drafts>`: `rm -rf` is denied) and give the human the issues written,
    with the result of `scripts/design-ready` for each step issue, and remind them that the issues become candidates for
-   `/next-task` and `/orchestrate` only once they add `spec: prêt`, and that GitHub does not close a
+   `/next-task` and `/orchestrate` only once they add `spec: prêt`, which they must not add while a body
+   still holds « (recommandation non confirmée) » (no script looks for it), and that GitHub does not close a
    parent issue when its sub-issues are closed.
