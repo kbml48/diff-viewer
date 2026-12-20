@@ -1,7 +1,14 @@
 #!/usr/bin/env node
-// Checks that an issue body contains the design that `spec: prêt` stands for (AGENTS.md): the
-// sections `## Fichiers`, `## Invariants` and `## Zones critiques` of .github/ISSUE_TEMPLATE/step.md.
-// /next-task and /orchestrate only take an issue that passes it.
+// Checks that an issue body contains the design that `spec: prêt` stands for (AGENTS.md), in one of
+// two formats; /next-task and /orchestrate only take an issue that passes it.
+// - The format of .github/ISSUE_TEMPLATE/step.md: `## Aujourd'hui`, `## Ce qui change`, `## Décisions`,
+//   `## Palier 1`, `## Palier 2`, `## Palier 3`, `## Invariants` and `## Taille estimée`, each title
+//   recognised by its beginning (`## Palier 1 : système`), none empty nor just `Aucune`. Every invariant
+//   cites its test, and that test (the first text between backticks after `test :`, or else its first
+//   word) appears in `## Palier 3`, unless it is `test : manuel (<proof>)`.
+// - The former format, still accepted for the issues validated before it: `## Fichiers`, `## Invariants`
+//   and `## Zones critiques`, by their exact title; `Aucune` is only accepted for `## Zones critiques`.
+// A body with at least one complete format passes, whatever else it holds.
 //
 // Usage: gh issue view <n> --json body --jq .body | scripts/design-ready
 //   or, with the version of `main` (stdin stays free for the body):
@@ -9,10 +16,10 @@
 //
 // A complete design: exit code 0 and the single line `design: complete`. Callers require that line,
 // not only the exit code: `node -e ""` (the script could not be read) also exits with 0.
-// An incomplete design: exit code 1 and one line per problem, naming the section and the line number
-// within it, never the text of the issue (it is data, written by someone else). Any other failure:
-// exit code 2 and `error: <cause>`. A section is empty when only HTML comments or empty list items
-// remain; `Aucune` is only accepted for `## Zones critiques`; every invariant cites its test.
+// An incomplete design: exit code 1 and one line per problem of the new format only (nobody is sent
+// back to the former one), naming the section, the line number within it or the invariant number,
+// never the text of the issue (it is data, written by someone else). Any other failure: exit code 2
+// and `error: <cause>`. A section is empty when only HTML comments or empty list items remain.
 'use strict';
 const fs = require('node:fs');
 
@@ -21,8 +28,10 @@ process.on('uncaughtException', (error) => {
   process.exit(2);
 });
 
-const SECTIONS = ['Fichiers', 'Invariants', 'Zones critiques'];
+const FORMER_SECTIONS = ['Fichiers', 'Invariants', 'Zones critiques'];
 const NONE_ALLOWED = 'Zones critiques';
+const NEW_SECTIONS = ["Aujourd'hui", 'Ce qui change', 'Décisions', 'Palier 1', 'Palier 2', 'Palier 3', 'Invariants',
+  'Taille estimée'];
 // An optional list marker: bullet or number, then an optional checkbox.
 const ITEM = String.raw`(?:(?:[-*+]|\d+[.)])(?:\s+\[[ xX]?\])?(?:\s+|$))?`;
 // `INV-<n> : <statement> — test : <test name>`; `\s` also matches the non-breaking spaces of French
@@ -30,6 +39,9 @@ const ITEM = String.raw`(?:(?:[-*+]|\d+[.)])(?:\s+\[[ xX]?\])?(?:\s+|$))?`;
 const INVARIANT = new RegExp(String.raw`^${ITEM}INV-\d+\s*:\s*\S.*\s(?:—|–|-)\s*test\s*:\s*\S`);
 const EMPTY_LINE = new RegExp(`^${ITEM}$`);
 const NONE = new RegExp(String.raw`^${ITEM}aucune\.?$`, 'i');
+// What follows the first `— test :` of an invariant; a manual one is `test : manuel (<proof>)`.
+const TEST = /\s(?:—|–|-)\s*test\s*:\s*(.*)$/;
+const MANUAL = /^manuel\b/i;
 
 // HTML comments are removed but their line breaks kept, so that line numbers stay those of the issue.
 const body = fs.readFileSync(0, 'utf8').replace(/\r\n?/g, '\n')
@@ -47,34 +59,63 @@ for (const line of body.split('\n')) {
   }
   const heading = fence === null && !fenceMark ? /^ {0,3}(#{1,2})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line) : null;
   if (heading) {
-    current = heading[1] === '##' && !sections.has(heading[2]) ? [] : null;
-    if (current) sections.set(heading[2], current);
+    // A phone keyboard may type the apostrophe of `Aujourd'hui` as a typographic one.
+    const title = heading[2].replace(/’/g, "'");
+    current = heading[1] === '##' && !sections.has(title) ? [] : null;
+    if (current) sections.set(title, current);
   } else if (current) {
     current.push(line);
   }
 }
 
+// The first section whose title is `title` (former format) or starts with it (new format).
+const exactSection = (title) => sections.get(title);
+const sectionStartingWith = (title) => [...sections].find(([name]) => name.startsWith(title))?.[1];
+
+// The lines of a section that are not empty, numbered within the section.
+const contentOf = (lines) => lines.map((line, index) => ({ line: line.trim(), number: index + 1 }))
+  .filter(({ line }) => !EMPTY_LINE.test(line));
+
+const malformedInvariant = (number) =>
+  `## Invariants, line ${number}: not \`INV-<n> : <statement> — test : <test name>\` on one line`;
+
+// Former format: only whether it is complete, its problems are never shown.
+const formerComplete = FORMER_SECTIONS.every((title) => {
+  const lines = exactSection(title);
+  if (!lines) return false;
+  const content = contentOf(lines);
+  if (content.length === 0) return false;
+  if (content.length === 1 && NONE.test(content[0].line)) return title === NONE_ALLOWED;
+  return title !== 'Invariants' || content.every(({ line }) => INVARIANT.test(line));
+});
+
 const problems = [];
-for (const title of SECTIONS) {
-  const lines = sections.get(title);
+const palier3 = (sectionStartingWith('Palier 3') ?? []).join('\n');
+for (const title of NEW_SECTIONS) {
+  const lines = sectionStartingWith(title);
   if (!lines) {
     problems.push(`missing section: ## ${title}`);
     continue;
   }
-  const content = lines.map((line, index) => ({ line: line.trim(), number: index + 1 }))
-    .filter(({ line }) => !EMPTY_LINE.test(line));
+  const content = contentOf(lines);
   if (content.length === 0) {
     problems.push(`empty section: ## ${title}`);
   } else if (content.length === 1 && NONE.test(content[0].line)) {
-    if (title !== NONE_ALLOWED) problems.push(`## ${title}: \`Aucune\` is only accepted for ## ${NONE_ALLOWED}`);
+    problems.push(`## ${title}: \`Aucune\` is not accepted`);
   } else if (title === 'Invariants') {
     for (const { line, number } of content) {
       if (!INVARIANT.test(line)) {
-        problems.push(`## Invariants, line ${number}: not \`INV-<n> : <statement> — test : <test name>\` on one line`);
+        problems.push(malformedInvariant(number));
+        continue;
       }
+      const test = TEST.exec(line)[1];
+      if (MANUAL.test(test)) continue;
+      const name = /`([^`]+)`/.exec(test)?.[1] ?? test.split(/\s/)[0];
+      if (!palier3.includes(name)) problems.push(`INV-${/INV-(\d+)/.exec(line)[1]}: test not in ## Palier 3`);
     }
   }
 }
 
-console.log(problems.length === 0 ? 'design: complete' : problems.join('\n'));
-process.exit(problems.length === 0 ? 0 : 1);
+const complete = formerComplete || problems.length === 0;
+console.log(complete ? 'design: complete' : problems.join('\n'));
+process.exit(complete ? 0 : 1);
