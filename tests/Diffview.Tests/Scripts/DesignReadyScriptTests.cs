@@ -44,9 +44,11 @@ public sealed class DesignReadyScriptTests
     {
         // As GitHub stores it: CRLF line endings, template comments left. Titles are recognised by
         // their beginning, the apostrophe may be typographic, and the tests are cited in Palier 3; a
-        // Unicode line separator in an invariant is text.
-        var body = ("## Aujourd\u2019hui (en bref)\n\n<!-- Une aide. -->\n- x\n" + Changes + Decisions
-            + "## Palier 1\n\nUn seul bloc change.\n" + Tier2 + Tier3 + "- **P3-2** `ATests.AlsoHolds`.\n"
+        // Unicode line separator in an invariant is text. Scenarios and elements are numbered, bold or
+        // not, with gaps; a scenario may name several invariants in a sub-item, with `->`.
+        var body = ("## Aujourd\u2019hui (en bref)\n\n<!-- Une aide. -->\n- x\n" + Changes
+            + "* S3 : un autre cas.\n  - Après : x. -> INV-2, INV-1\n\nTexte libre.\n" + Decisions
+            + "## Palier 1\n\nUn seul bloc change.\n" + Tier2 + Tier3 + "- P3-3 `ATests.AlsoHolds`.\n"
             + Invariants + "1. INV-2 : un autre \u2013 test\u00a0: `ATests.AlsoHolds` (à créer)\u2028suite\n"
             + "## Taille estimée (lockfiles exclus)\n\n~50.\n")
             .Replace("\n", "\r\n", StringComparison.Ordinal);
@@ -142,6 +144,64 @@ public sealed class DesignReadyScriptTests
             output);
     }
 
+    [Fact]
+    public void RejectsAnUnnumberedScenario()
+    {
+        // A top-level item is named by its line within the section; a sub-item needs no number, and
+        // `S12` or `**Scénario**` is not `S1`.
+        var (exitCode, output) = RunDesignReady(Today + Changes + "  - Après : sans numéro.\n- Un cas. → INV-1\n"
+            + "- **Scénario** → INV-1\n- S1x → INV-1\n" + Decisions + Tier1 + Tier2 + Tier3 + Invariants + Size);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal(
+            "## Ce qui change, line 4: not numbered S<n>\n## Ce qui change, line 5: not numbered S<n>\n"
+            + "## Ce qui change, line 6: not numbered S<n>\n",
+            output);
+    }
+
+    [Fact]
+    public void RejectsAScenarioWithoutProof()
+    {
+        // An invariant named without an arrow is not a proof, nor is an indented line after a paragraph
+        // that ends the scenario; a duplicate scenario is named.
+        var (exitCode, output) = RunDesignReady(Today + Changes + "- **S2** : prouvé par INV-1.\n  - Après : x.\n"
+            + "Texte libre.\n  → INV-1\n"
+            + "- S1 : encore. → INV-1\n" + Decisions + Tier1 + Tier2 + Tier3 + Invariants + Size);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("S1: duplicate\nS2: no INV-<n> named\n", output);
+    }
+
+    [Fact]
+    public void RejectsAProofToAnUnknownInvariant()
+    {
+        var (exitCode, output) = RunDesignReady(Today + "## Ce qui change\n\n- **S1** : un cas. → INV-99, INV-1\n"
+            + Decisions + Tier1 + Tier2 + Tier3 + Invariants + Size);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("S1: INV-99 not in ## Invariants\n", output);
+    }
+
+    [Fact]
+    public void RejectsAnUnnumberedOrDuplicatePalier3Element()
+    {
+        var (exitCode, output) = RunDesignReady(Today + Changes + Decisions + Tier1 + Tier2 + Tier3
+            + "- Sans numéro.\n  - Après : x.\n- **P3-2** a.\n1. P3-2 b.\n" + Invariants + Size);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal("## Palier 3, line 3: not numbered P3-<n>\nP3-2: duplicate\n", output);
+    }
+
+    [Fact]
+    public void IgnoresNumbersInTheOldFormat()
+    {
+        // A complete former format passes even when the new sections it also holds are not numbered.
+        Assert.Equal(
+            (0, "design: complete\n"),
+            RunDesignReady(Files + Invariants + CriticalZones + "## Ce qui change\n\n- Un cas.\n"
+                + "## Palier 3\n\n- Une méthode.\n"));
+    }
+
     [Theory]
     [InlineData("## Fichiers\n\n<!-- vide -->\n" + Invariants + CriticalZones)]
     [InlineData(Files + "## Invariants\n\nAucune.\n" + CriticalZones)]
@@ -178,7 +238,8 @@ public sealed class DesignReadyScriptTests
 
         Assert.Equal(1, exitCode);
         Assert.Equal(
-            "## Décisions: `Aucune` is not accepted\n## Invariants: `Aucune` is not accepted\n",
+            "S1: INV-1 not in ## Invariants\n## Décisions: `Aucune` is not accepted\n"
+            + "## Invariants: `Aucune` is not accepted\n",
             output);
     }
 
