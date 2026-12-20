@@ -47,7 +47,8 @@ public sealed class DesignReadyScriptTests
         // Unicode line separator in an invariant is text. Scenarios and elements are numbered, bold or
         // not, with gaps; a scenario may name several invariants in a sub-item, with `->`.
         var body = ("## Aujourd\u2019hui (en bref)\n\n<!-- Une aide. -->\n- x\n" + Changes
-            + "* S3 : un autre cas.\n  - Après : x. -> INV-2, INV-1\n\nTexte libre.\n" + Decisions
+            + "* S3 : un autre cas.\n  - Après : x. -> INV-2, INV-1\n\nTexte libre.\n- [ ] S4 → **INV-2**\n"
+            + "```\n- un exemple\n```\n" + Decisions
             + "## Palier 1\n\nUn seul bloc change.\n" + Tier2 + Tier3 + "- P3-3 `ATests.AlsoHolds`.\n"
             + Invariants + "1. INV-2 : un autre \u2013 test\u00a0: `ATests.AlsoHolds` (à créer)\u2028suite\n"
             + "## Taille estimée (lockfiles exclus)\n\n~50.\n")
@@ -157,6 +158,12 @@ public sealed class DesignReadyScriptTests
             "## Ce qui change, line 4: not numbered S<n>\n## Ce qui change, line 5: not numbered S<n>\n"
             + "## Ce qui change, line 6: not numbered S<n>\n",
             output);
+
+        // A section with no top-level item, only prose or indented items, names its first line.
+        Assert.Equal(
+            (1, "## Ce qui change, line 2: not numbered S<n>\n## Palier 3, line 3: not numbered P3-<n>\n"),
+            RunDesignReady(Today + "## Ce qui change\n\nS1 : un cas. → INV-1\n" + Decisions + Tier1 + Tier2
+                + "## Palier 3\n\n\n - **P3-1** `ATests.Holds`.\n" + Invariants + Size));
     }
 
     [Fact]
