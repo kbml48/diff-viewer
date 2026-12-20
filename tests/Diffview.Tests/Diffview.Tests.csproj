@@ -27,10 +27,16 @@
   <ItemGroup>
     <None Include="../../.diffview.yml" Link=".diffview.yml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
-  <!-- The pull request template must keep the sections that finish.md fills. -->
+  <!-- The pull request template must keep the sections that finish.md fills, and no file of the task
+       workflow may cite the former design-check agent. -->
   <ItemGroup>
     <None Include="../../.github/pull_request_template.md" Link=".github/pull_request_template.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../.opencode/commands/finish.md" Link=".opencode/commands/finish.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../.opencode/commands/task.md" Link=".opencode/commands/task.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../.opencode/commands/design.md" Link=".opencode/commands/design.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../.opencode/commands/next-task.md" Link=".opencode/commands/next-task.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../.opencode/commands/orchestrate.md" Link=".opencode/commands/orchestrate.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../AGENTS.md" Link="AGENTS.md" CopyToOutputDirectory="PreserveNewest" />
     <!-- The design sections of the step template, left unfilled, are each reported empty by scripts/design-ready. -->
     <None Include="../../.github/ISSUE_TEMPLATE/step.md" Link=".github/ISSUE_TEMPLATE/step.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

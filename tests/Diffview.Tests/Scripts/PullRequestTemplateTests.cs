@@ -2,8 +2,8 @@ using System.Text.RegularExpressions;
 
 namespace Diffview.Tests.Scripts;
 
-// Reads the real .github/pull_request_template.md and .opencode/commands/finish.md, copied next to
-// the test binaries: finish.md tells the task session how to fill each section of the template.
+// Reads the real .github/pull_request_template.md and the task workflow files, copied next to the test
+// binaries: finish.md tells the task session how to fill each section of the template.
 public sealed partial class PullRequestTemplateTests
 {
     private const string FoldedVerification = "<details><summary>Verification</summary>";
@@ -13,7 +13,7 @@ public sealed partial class PullRequestTemplateTests
     {
         var template = Read(".github", "pull_request_template.md");
 
-        Assert.Equal(["Result", "Design deviations", "Invariants", "Read this", "Follow-ups"], Headings(template));
+        Assert.Equal(["Result", "Design vs implementation", "Invariants", "Follow-ups"], Headings(template));
         var lines = template.Split('\n');
         var closes = Array.IndexOf(lines, "Closes #");
         var result = Array.IndexOf(lines, "## Result");
@@ -39,6 +39,20 @@ public sealed partial class PullRequestTemplateTests
         var cited = QuotedName().Matches(step.Value).Select(match => match.Groups[1].Value).ToList();
 
         Assert.Equal(sections, cited);
+    }
+
+    // design-check was renamed spec-review: no file of the task workflow may still launch or cite it.
+    [Theory]
+    [InlineData("AGENTS.md")]
+    [InlineData(".github", "pull_request_template.md")]
+    [InlineData(".opencode", "commands", "finish.md")]
+    [InlineData(".opencode", "commands", "task.md")]
+    [InlineData(".opencode", "commands", "design.md")]
+    [InlineData(".opencode", "commands", "next-task.md")]
+    [InlineData(".opencode", "commands", "orchestrate.md")]
+    public void NoFileMentionsDesignCheck(params string[] path)
+    {
+        Assert.DoesNotContain("design-check", Read(path), StringComparison.Ordinal);
     }
 
     private static string Read(params string[] path) =>
