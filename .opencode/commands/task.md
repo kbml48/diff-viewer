@@ -25,6 +25,15 @@ being expanded as a command.
 4. Implement within the issue scope, in small commits that follow the contract format. Record every
    decision in the issue, a commit message or the PR description. Anything out of scope becomes a new
    issue (no milestone), not part of the branch.
+   Each time you deviate from the design of the issue, comment on the issue at once, in French, one
+   comment per deviation (`gh issue comment $ARGUMENTS --body-file <file>`): a first line
+   `**Écart au design** — <element>` (that prefix copied as is: `spec-review` matches it exactly;
+   `<element>` is `S<n>`, `P3-<n>`, `INV-<n>`, or the file in the former format),
+   then the lines `Design :`, `Réalisé :` and `Raison :`. The `spec-review` agent reads only these
+   comments to judge a deviation: one without a comment is not justified. If you come back to the
+   design, edit the comment (`gh api -X PATCH repos/{owner}/{repo}/issues/comments/<id> -F body=@<file>`,
+   `<id>` ending the URL printed by `gh issue comment`) so that its first line ends with ` — Annulé`;
+   never delete it.
 5. Follow `.opencode/commands/finish.md` from step 1 to step 8: contract steps, mutation,
    `reviewer` sub-agent, execution report, push, PR.
 6. A permission request (for example editing a control file) waits for the human's answer; in a

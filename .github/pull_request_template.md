@@ -8,23 +8,22 @@ Closes #
 
 <!-- What changes for the user, in 1 to 3 sentences, with a CLI output or a screenshot. -->
 
-## Design deviations
+## Design vs implementation
 
-<!-- `None`, or one line per deviation from the design of the issue, with its reason: a file changed
-outside `## Fichiers`, a planned file left untouched, another approach. -->
+<!-- Written by the `spec-review` agent, with the numbers of the design of the issue: first the critical
+components, unfolded, with the `path:lines` to read closely; then each scenario `S<n>` with the state of
+its invariant; each element `P3-<n>` in deviation (Design / Done / Reason / Spec review); the changes
+outside the design; the conforming elements, folded. Former format: the files of `## Fichiers` and the
+items of `## Zones critiques`. -->
 
 ## Invariants
 
-<!-- One row per invariant of the issue (`## Invariants`): the test that proves it, its result in the final run. -->
+<!-- One row per `INV-n` of the design, written by `spec-review`. State: ✅ held, ⚠️ deviation, ❌ not
+held, ✋ manual. -->
 
-| Invariant | Test | Result |
-| --------- | ---- | ------ |
-| INV-1     |      |        |
-
-## Read this
-
-<!-- `Nothing`, or one line per excerpt of the critical zones of the design (`## Zones critiques`):
-`path:lines` on the last commit, and why it needs a close read. -->
+| Invariant | Test | State |
+| --------- | ---- | ----- |
+| INV-1     |      |       |
 
 ## Follow-ups
 

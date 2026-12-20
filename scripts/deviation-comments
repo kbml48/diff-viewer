@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Prints the "Écart au design" comments of an issue (AGENTS.md), and no other comment: the only comments
+# the `spec-review` agent may read, as a JSON array of {author, body}.
+#
+# Usage: scripts/deviation-comments <issue number>
+#
+# On a public repository anyone can comment: only the comments of collaborators (OWNER, MEMBER,
+# COLLABORATOR) that are not hidden and whose body starts with "Écart au design", bold or not, are kept.
+# The filter lives here rather than in the permission of the agent: opencode reads every `*` of a rule
+# as a wildcard, and a model does not copy a long command byte for byte. Exit code 2 when the argument
+# is not an issue number.
+set -euo pipefail
+
+if [[ $# -ne 1 || ! $1 =~ ^[1-9][0-9]*$ ]]; then
+  echo "usage: scripts/deviation-comments <issue number>" >&2
+  exit 2
+fi
+
+exec gh issue view "$1" --json comments --jq '[.comments[]
+  | select(.isMinimized | not)
+  | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR")
+  | select(.body | ltrimstr("**") | startswith("Écart au design"))
+  | {author: .author.login, body}]'
