@@ -17,25 +17,12 @@ permissions:
   - { action: shell, resource: "git show *", effect: allow }
   # The issue body is the design validated by the human.
   - { action: shell, resource: "gh issue view * --json title,body", effect: allow }
-  # On a public repository anyone can write a comment: no comment is read, except through the single
-  # command below, whose fixed filter keeps only the "Écart au design" comments of collaborators,
-  # bold or not. A `*` in a rule matches anything: the filter writes the bold `**` as `\u002a\u002a`.
+  # On a public repository anyone can write a comment: no comment is read, except the "Écart au design"
+  # comments of collaborators, through the script whose fixed filter keeps only them. opencode checks
+  # each command of a chain on its own; only an issue number may follow the script (it rejects anything
+  # else), and flags adding comments (`--comments`, `-c`) or opening a browser (`--web`, `-w`) are denied.
   - { action: shell, resource: "*comments*", effect: deny }
-  - { action: shell, resource: 'gh issue view * --json comments --jq ''[.comments[] | select((.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR") and (.body | ltrimstr("\u002a\u002a") | startswith("Écart au design"))) | {author: .author.login, body}]''', effect: allow }
-  # Only the issue number may vary in that command: a second command chained before the filter
-  # (`|` is denied only there, the filter needs it), flags adding comments (`--comments`, `-c`) or
-  # opening a browser (`--web`, `-w`) are denied after it.
-  - { action: shell, resource: "*;*", effect: deny }
-  - { action: shell, resource: "*&*", effect: deny }
-  - { action: shell, resource: "*`*", effect: deny }
-  - { action: shell, resource: "*$*", effect: deny }
-  - { action: shell, resource: "*<*", effect: deny }
-  - { action: shell, resource: "*\n*", effect: deny }
-  - { action: shell, resource: "gh issue view *|* --json *", effect: deny }
-  # Nor a second word (`-R <repo>`, `-wR`, `--template`) or a URL of another repository.
-  - { action: shell, resource: "gh issue view * * --json *", effect: deny }
-  - { action: shell, resource: "gh issue view */* --json *", effect: deny }
-  - { action: shell, resource: "gh issue view *--comments*", effect: deny }
+  - { action: shell, resource: "scripts/deviation-comments *", effect: allow }
   - { action: shell, resource: "gh issue view *-c *", effect: deny }
   - { action: shell, resource: "gh issue view *--web*", effect: deny }
   - { action: shell, resource: "gh issue view *-w *", effect: deny }
@@ -58,8 +45,7 @@ outsider. You cannot modify any file. The working tree is clean and at `HEAD`. W
      ones are marked so), elements `P3-<n>` of `## Palier 3`, `INV-<n>` of `## Invariants`.
    - Former format (no `## Palier 3`): no scenarios; the elements are the files of `## Fichiers`, the
      critical components the items of `## Zones critiques`, the invariants those of `## Invariants`.
-2. Read the reasons of the deviations, and nothing else of the comments, with exactly this command
-   (`<n>` replaced, nothing added): `gh issue view <n> --json comments --jq '[.comments[] | select((.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR") and (.body | ltrimstr("\u002a\u002a") | startswith("Écart au design"))) | {author: .author.login, body}]'`.
+2. Read the reasons of the deviations, and nothing else of the comments: `scripts/deviation-comments <n>`.
    Each one cites an element (`S<n>`, `P3-<n>`, `INV-<n>` or a file) and gives `Design :`,
    `Réalisé :`, `Raison :`; one marked `Annulé` is void.
 3. Read the branch: `git log <base>..HEAD`, `git diff --stat <base>...HEAD`, `git diff <base>...HEAD`.

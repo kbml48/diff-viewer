@@ -141,10 +141,10 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   parent session's `high`: that provider and model must be configured in opencode.
 - `spec-review`: read-only sub-agent of `/finish`, after the review (a convention of this repository,
   not a contract step). It receives the base branch and the issue number, reads the issue body, the
-  `Écart au design` comments of collaborators (the only comments it may read, through a single command
-  whose filter is fixed in its permissions) and the branch. It writes the "Design vs implementation"
-  and "Invariants" sections of the PR with the numbers of the design: each deviation judged justified
-  or not, each invariant ✅ held, ⚠️ deviation, ❌ not held or ✋ manual. Its verdict `Verdict: bloqué`
+  `Écart au design` comments of collaborators (the only comments it may read, through
+  `scripts/deviation-comments`, the single comment command its permissions allow) and the branch. It
+  writes the "Design vs implementation" and "Invariants" sections of the PR with the numbers of the
+  design: each deviation judged justified or not, each invariant ✅ held, ⚠️ deviation, ❌ not held or ✋ manual. Its verdict `Verdict: bloqué`
   stops the task as blocked. Same model as `reviewer`.
 - `frontend-design` skill (`.opencode/skills/frontend-design/`): visual design guidance, load it before
   building or reshaping UI in `web/`. Its "client" and "brief" are the issue: confirm or record design
