@@ -112,8 +112,9 @@ public sealed class DesignReadyScriptTests
     [Fact]
     public void RejectsAnInvariantWithoutTest()
     {
+        // A scenario may name a malformed invariant: only its line is reported, not the scenario too.
         var (exitCode, output) = RunDesignReady(
-            Today + Changes + Decisions + Tier1 + Tier2 + Tier3 + Invariants
+            Today + Changes + "- S2 : x. → INV-2\n" + Decisions + Tier1 + Tier2 + Tier3 + Invariants
             + "- INV-2 : un énoncé sans test\n- INV-3 : un énoncé — test :\n  sur deux lignes — test : `T`\n" + Size);
 
         Assert.Equal(1, exitCode);
