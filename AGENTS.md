@@ -144,8 +144,8 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   `Écart au design` comments of collaborators (the only comments it may read, through
   `scripts/deviation-comments`, the single comment command its permissions allow) and the branch. It
   writes the "Design vs implementation" and "Invariants" sections of the PR with the numbers of the
-  design: each deviation judged justified or not, each invariant ✅ held, ⚠️ deviation, ❌ not held or ✋ manual. Its verdict `Verdict: bloqué`
-  stops the task as blocked. Same model as `reviewer`.
+  design: each deviation judged justified or not, each invariant ✅ held, ⚠️ deviation, ❌ not held or
+  ✋ manual. Its verdict `Verdict: bloqué` stops the task as blocked. Same model as `reviewer`.
 - `frontend-design` skill (`.opencode/skills/frontend-design/`): visual design guidance, load it before
   building or reshaping UI in `web/`. Its "client" and "brief" are the issue: confirm or record design
   choices there, not in the conversation. diffview is a local review tool, not a landing page: apply its

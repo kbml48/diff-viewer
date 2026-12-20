@@ -5,9 +5,10 @@
 # Usage: scripts/deviation-comments <issue number>
 #
 # On a public repository anyone can comment: only the comments of collaborators (OWNER, MEMBER,
-# COLLABORATOR) whose body starts with "Écart au design", bold or not, are kept. The filter lives here
-# rather than in the permission of the agent: opencode reads every `*` of a rule as a wildcard, and a
-# model does not copy a long command byte for byte. Exit code 2 when the argument is not an issue number.
+# COLLABORATOR) that are not hidden and whose body starts with "Écart au design", bold or not, are kept.
+# The filter lives here rather than in the permission of the agent: opencode reads every `*` of a rule
+# as a wildcard, and a model does not copy a long command byte for byte. Exit code 2 when the argument
+# is not an issue number.
 set -euo pipefail
 
 if [[ $# -ne 1 || ! $1 =~ ^[1-9][0-9]*$ ]]; then
@@ -16,6 +17,7 @@ if [[ $# -ne 1 || ! $1 =~ ^[1-9][0-9]*$ ]]; then
 fi
 
 exec gh issue view "$1" --json comments --jq '[.comments[]
+  | select(.isMinimized | not)
   | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR")
   | select(.body | ltrimstr("**") | startswith("Écart au design"))
   | {author: .author.login, body}]'

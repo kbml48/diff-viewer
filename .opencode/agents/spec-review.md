@@ -45,7 +45,8 @@ outsider. You cannot modify any file. The working tree is clean and at `HEAD`. W
      ones are marked so), elements `P3-<n>` of `## Palier 3`, `INV-<n>` of `## Invariants`.
    - Former format (no `## Palier 3`): no scenarios; the elements are the files of `## Fichiers`, the
      critical components the items of `## Zones critiques`, the invariants those of `## Invariants`.
-2. Read the reasons of the deviations, and nothing else of the comments: `scripts/deviation-comments <n>`.
+2. Read the reasons of the deviations, and nothing else of the comments: `scripts/deviation-comments <n>`,
+   typed exactly so (no `./`, no other path: any other form is denied).
    Each one cites an element (`S<n>`, `P3-<n>`, `INV-<n>` or a file) and gives `Design :`,
    `Réalisé :`, `Raison :`; one marked `Annulé` is void.
 3. Read the branch: `git log <base>..HEAD`, `git diff --stat <base>...HEAD`, `git diff <base>...HEAD`.
