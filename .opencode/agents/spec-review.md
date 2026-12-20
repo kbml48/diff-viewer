@@ -32,6 +32,9 @@ permissions:
   - { action: shell, resource: "*<*", effect: deny }
   - { action: shell, resource: "*\n*", effect: deny }
   - { action: shell, resource: "gh issue view *|* --json *", effect: deny }
+  # Nor a second word (`-R <repo>`, `-wR`, `--template`) or a URL of another repository.
+  - { action: shell, resource: "gh issue view * * --json *", effect: deny }
+  - { action: shell, resource: "gh issue view */* --json *", effect: deny }
   - { action: shell, resource: "gh issue view *--comments*", effect: deny }
   - { action: shell, resource: "gh issue view *-c *", effect: deny }
   - { action: shell, resource: "gh issue view *--web*", effect: deny }
@@ -86,6 +89,8 @@ outsider. You cannot modify any file. The working tree is clean and at `HEAD`. W
 <!-- Then each deviation, element by element, then the changes outside the design. -->
 
 ### P3-<n> <element>
+
+<!-- Same block for a deviating `S<n>` or `INV-<n>`, or `### <path>` in the former format. -->
 
 - Design: <what the design says>
 - Done: <what the branch does, `path:line`>

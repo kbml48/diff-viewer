@@ -95,7 +95,7 @@ then open the pull request. Extra instructions (optional): $ARGUMENTS
        outside the design, the conforming elements folded. A deviation *not justified* never reaches
        the PR: it stopped the task;
      - "Invariants": the table of the spec review answer, one row per `INV-n` with its test and its
-       state; an automated test passed in the final run of step 2;
+       state; check that each automated test ran and passed in the final run of step 2;
      - "Follow-ups": the issues opened during the task, and the review findings left as is only if
        they are `major` or above, with the reason; or `None`. Never the history of the review passes;
      - "Verification", folded: the output of `scripts/diffview check` in a code block, the mutation
