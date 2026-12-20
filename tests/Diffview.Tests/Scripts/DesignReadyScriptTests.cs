@@ -10,6 +10,16 @@ public sealed class DesignReadyScriptTests
     private const string Invariants = "## Invariants\n\n- INV-1 : un énoncé — test : `ATests.Holds`\n";
     private const string CriticalZones = "## Zones critiques\n\n- `scripts/a`, la boucle.\n";
 
+    // The new format, around Invariants: what exists, the scenarios and decisions, then the three tiers.
+    private const string Today = "## Aujourd'hui\n\n*Notions*\n- **A** : un script.\n";
+    private const string Changes = "## Ce qui change\n\n- **S1** : un cas. → INV-1\n";
+    private const string Decisions = "## Décisions\n\n- **D1 — Choix.** Pourquoi.\n";
+    private const string Tier1 = "## Palier 1 : système\n\n- **A** [modifié].\n";
+    private const string Tier2 = "## Palier 2 : composants\n\n- **`scripts/a`** [modifié] → P3-1\n";
+    private const string Tier3 = "## Palier 3 : méthodes\n\n- **P3-1** `ATests.Holds` [ajouté].\n";
+    private const string Size = "## Taille estimée\n\n~50 lignes.\n";
+    private const string NewDesign = Today + Changes + Decisions + Tier1 + Tier2 + Tier3 + Invariants + Size;
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -30,25 +40,69 @@ public sealed class DesignReadyScriptTests
     }
 
     [Fact]
+    public void AcceptsACompleteNewDesign()
+    {
+        // As GitHub stores it: CRLF line endings, template comments left. Titles are recognised by
+        // their beginning, the apostrophe may be typographic, and the tests are cited in Palier 3; a
+        // Unicode line separator in an invariant is text.
+        var body = ("## Aujourd\u2019hui (en bref)\n\n<!-- Une aide. -->\n- x\n" + Changes + Decisions
+            + "## Palier 1\n\nUn seul bloc change.\n" + Tier2 + Tier3 + "- **P3-2** `ATests.AlsoHolds`.\n"
+            + Invariants + "1. INV-2 : un autre \u2013 test\u00a0: `ATests.AlsoHolds` (à créer)\u2028suite\n"
+            + "## Taille estimée (lockfiles exclus)\n\n~50.\n")
+            .Replace("\n", "\r\n", StringComparison.Ordinal);
+
+        Assert.Equal((0, "design: complete\n"), RunDesignReady(body));
+    }
+
+    [Fact]
+    public void AcceptsBothFormatsInOneBody()
+    {
+        Assert.Equal((0, "design: complete\n"), RunDesignReady(Files + CriticalZones + NewDesign));
+    }
+
+    [Fact]
+    public void ListsOnlyNewSectionsWhenNeitherIsComplete()
+    {
+        // The former format lacks ## Zones critiques: only what the new format misses is listed.
+        var (exitCode, output) = RunDesignReady(Files + Invariants);
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal(
+            "missing section: ## Aujourd'hui\nmissing section: ## Ce qui change\nmissing section: ## Décisions\n"
+            + "missing section: ## Palier 1\nmissing section: ## Palier 2\nmissing section: ## Palier 3\n"
+            + "INV-1: test not in ## Palier 3\nmissing section: ## Taille estimée\n",
+            output);
+    }
+
+    [Fact]
     public void RejectsAMissingSection()
     {
         // A level-3 title is not the section, and a section missing alone is named alone.
-        var (exitCode, output) = RunDesignReady(Files + "### Invariants\n\n- INV-1 : x — test : `T`\n" + CriticalZones);
+        var (exitCode, output) = RunDesignReady(
+            "### Aujourd'hui\n\n- x\n" + Changes + Decisions + Tier1 + Tier2 + Tier3 + Invariants + Size);
 
         Assert.Equal(1, exitCode);
-        Assert.Equal("missing section: ## Invariants\n", output);
+        Assert.Equal("missing section: ## Aujourd'hui\n", output);
+
+        // `## Palier 20` does not stand for `## Palier 2`.
+        Assert.Equal(
+            (1, "missing section: ## Palier 2\n"),
+            RunDesignReady(Today + Changes + Decisions + Tier1 + "## Palier 20\n\n- x\n" + Tier3 + Invariants + Size));
     }
 
     [Fact]
     public void RejectsAnEmptySection()
     {
-        // The sections of the issue template, still unfilled: a comment and an empty list item each.
-        var (exitCode, output) = RunDesignReady(
-            "## Fichiers\n\n<!-- Chaque fichier\net son rôle. -->\n\n- \n\n## Invariants\n\n1.\n## Zones critiques\n\n- [ ]\n<!-- non fermé\n- a\n");
+        // The issue template, still unfilled, then an empty list item and a comment left open.
+        var template = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, ".github", "ISSUE_TEMPLATE", "step.md"));
+
+        var (exitCode, output) = RunDesignReady(template + "\n- [ ]\n1.\n<!-- non fermé\n- a\n");
 
         Assert.Equal(1, exitCode);
         Assert.Equal(
-            "empty section: ## Fichiers\nempty section: ## Invariants\nempty section: ## Zones critiques\n",
+            "empty section: ## Aujourd'hui\nempty section: ## Ce qui change\nempty section: ## Décisions\n"
+            + "empty section: ## Palier 1\nempty section: ## Palier 2\nempty section: ## Palier 3\n"
+            + "empty section: ## Invariants\nempty section: ## Taille estimée\n",
             output);
     }
 
@@ -56,7 +110,8 @@ public sealed class DesignReadyScriptTests
     public void RejectsAnInvariantWithoutTest()
     {
         var (exitCode, output) = RunDesignReady(
-            Files + Invariants + "- INV-2 : un énoncé sans test\n- INV-3 : un énoncé — test :\n  sur deux lignes — test : `T`\n" + CriticalZones);
+            Today + Changes + Decisions + Tier1 + Tier2 + Tier3 + Invariants
+            + "- INV-2 : un énoncé sans test\n- INV-3 : un énoncé — test :\n  sur deux lignes — test : `T`\n" + Size);
 
         Assert.Equal(1, exitCode);
         // Line numbers within the section, never the text of the issue.
@@ -68,16 +123,62 @@ public sealed class DesignReadyScriptTests
     }
 
     [Fact]
+    public void RejectsAnInvariantTestMissingFromPalier3()
+    {
+        // The test is the first text between backticks after `test :`, found as a whole name; a test
+        // cited elsewhere in the body or in the statement, without backticks, or a manual test
+        // without its proof, does not count.
+        var (exitCode, output) = RunDesignReady(
+            Today + Changes + Decisions + Tier1 + Tier2 + Tier3 + Invariants
+            + "- INV-2 : `ATests.Holds` encore — test : `ATests.Missing` puis `ATests.Holds`\n"
+            + "- INV-3 : x — test : ATests.Holds\n- INV-4 : y — test : `Tests.Holds`\n- INV-5 : z — test : manuel\n"
+            + "- INV-6 : z — test : manuel ( )\n"
+            + Size + "\n`ATests.Missing`\n");
+
+        Assert.Equal(1, exitCode);
+        Assert.Equal(
+            "INV-2: test not in ## Palier 3\nINV-3: test not in ## Palier 3\nINV-4: test not in ## Palier 3\n"
+            + "INV-5: test not in ## Palier 3\nINV-6: test not in ## Palier 3\n",
+            output);
+    }
+
+    [Theory]
+    [InlineData("## Fichiers\n\n<!-- vide -->\n" + Invariants + CriticalZones)]
+    [InlineData(Files + "## Invariants\n\nAucune.\n" + CriticalZones)]
+    [InlineData(Files + "## Invariants\n\n- INV-1 : sans test\n" + CriticalZones)]
+    public void RejectsAnIncompleteFormerDesign(string body)
+    {
+        // Each rule of the former format still holds; its problems are not listed, the new format's are.
+        var (exitCode, output) = RunDesignReady(body);
+
+        Assert.Equal(1, exitCode);
+        Assert.StartsWith("missing section: ## Aujourd'hui\n", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AcceptsAManualInvariant()
+    {
+        // A test may also end a sentence of Palier 3.
+        var body = Today + Changes + Decisions + Tier1 + Tier2 + Tier3 + "- **P3-2** vérifie ATests.Ends.\n" + Invariants
+            + "- INV-2 : le modèle — test : manuel (`step.md` cité dans la PR)\n"
+            + "- INV-3 : une fin de phrase — test : `ATests.Ends`\n" + Size;
+
+        Assert.Equal((0, "design: complete\n"), RunDesignReady(body));
+    }
+
+    [Fact]
     public void AcceptsNoCriticalZoneOnly()
     {
         Assert.Equal((0, "design: complete\n"), RunDesignReady(Files + Invariants + "## Zones critiques\n\nAucune.\n"));
 
-        var (exitCode, output) = RunDesignReady("## Fichiers\n\nAucune\n" + "## Invariants\n\n- aucune\n" + CriticalZones);
+        // `Aucune` is refused in the former ## Fichiers and in any section of the new format.
+        var (exitCode, output) = RunDesignReady(
+            "## Fichiers\n\nAucune\n" + CriticalZones + Today + Changes + "## Décisions\n\nAucune.\n"
+            + Tier1 + Tier2 + Tier3 + "## Invariants\n\n- Aucun\n" + Size);
 
         Assert.Equal(1, exitCode);
         Assert.Equal(
-            "## Fichiers: `Aucune` is only accepted for ## Zones critiques\n"
-            + "## Invariants: `Aucune` is only accepted for ## Zones critiques\n",
+            "## Décisions: `Aucune` is not accepted\n## Invariants: `Aucune` is not accepted\n",
             output);
     }
 
