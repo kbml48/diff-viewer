@@ -14,9 +14,11 @@ Components, shared model, invariants and criticality map: `ARCHITECTURE.md` (rea
 
 - Only take an issue labelled **`spec: prêt`** whose dependencies (listed in the issue) are closed.
   If the issue is unclear or too big, stop and say so in the issue instead of guessing.
-- **`spec: prêt` means "design validated by the human"**: the issue has the sections `## Fichiers`,
-  `## Invariants` and `## Zones critiques` of `.github/ISSUE_TEMPLATE/step.md`, checked by
-  `scripts/design-ready`. To change a validated issue, remove the label first, then put it back.
+- **`spec: prêt` means "design validated by the human"**: the issue has the design sections of
+  `.github/ISSUE_TEMPLATE/step.md` (`## Aujourd'hui`, `## Ce qui change`, `## Décisions`, `## Palier 1`
+  to `## Palier 3`, `## Invariants`, `## Taille estimée`), checked by `scripts/design-ready`, which still
+  accepts the former `## Fichiers`, `## Invariants` and `## Zones critiques` of the issues validated
+  before them. To change a validated issue, remove the label first, then put it back.
   The PR is reviewed against that design:
   - a **minor** deviation (an extra file, a different name) is listed in the PR description;
   - a **structural** deviation (another approach, an invariant changed or dropped) stops the task as
