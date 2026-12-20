@@ -20,9 +20,11 @@ Components, shared model, invariants and criticality map: `ARCHITECTURE.md` (rea
   accepts the former `## Fichiers`, `## Invariants` and `## Zones critiques` of the issues validated
   before them. To change a validated issue, remove the label first, then put it back.
   The PR is reviewed against that design:
-  - a **minor** deviation (an extra file, a different name) is listed in the PR description;
-  - a **structural** deviation (another approach, an invariant changed or dropped) stops the task as
-    blocked: the human fixes the design in the issue and puts the label back.
+  - each deviation is posted on the issue when it happens, as an `**Écart au design**` comment with
+    its reason (`.opencode/commands/task.md`), and listed in the PR with the judgement of `spec-review`;
+  - a deviation *not justified* (no comment, or a reason that does not hold), an invariant not held
+    (❌) or checked by hand where the design cited a test (✋) stops the task as blocked: the human
+    fixes the design or the branch, and puts the label back after a change of the design.
 - Stay within the issue scope ("Contenu" / "Hors contenu"). Anything else you notice
   (bug, refactoring, missing feature) becomes a **new issue**, never an addition to the PR.
 - Decisions taken during the session are written down in the issue, the PR description or a commit
@@ -131,18 +133,19 @@ What they check, their limits and exceptions: [CONTRIBUTING.md](CONTRIBUTING.md#
   the human adds it after reviewing the design.
 - `/finish`: runs `scripts/check all`, then `scripts/mutation` once per task, before the PR exists
   (not a contract step: each surviving mutant gets a test or is accepted with a reason in the PR), the
-  `reviewer` sub-agent, loops until everything is OK, then the `design-check` sub-agent, writes the
+  `reviewer` sub-agent, loops until everything is OK, then the `spec-review` sub-agent, writes the
   execution report from `scripts/diffview report --template`, verifies it with `scripts/diffview check`
   and opens the PR with `Closes #<issue number>`.
 - `reviewer`: read-only sub-agent for the `code-review` step (file reads, `git log`, `git diff`);
   it only receives the base branch. It runs on `claude-agent/opus` at the default variant, never the
   parent session's `high`: that provider and model must be configured in opencode.
-- `design-check`: read-only sub-agent of `/finish`, after the review (a convention of this repository,
-  not a contract step). It receives the base branch and the issue number, reads the issue body
-  (`gh issue view`, never its comments) and the branch, and lists the deviations from the design, the
-  test of each `INV-n` and the excerpts of the critical zones, which fill the PR. Its verdict
-  `écart structurant` (including an invariant without test) stops the task as blocked. Same model as
-  `reviewer`.
+- `spec-review`: read-only sub-agent of `/finish`, after the review (a convention of this repository,
+  not a contract step). It receives the base branch and the issue number, reads the issue body, the
+  `Écart au design` comments of collaborators (the only comments it may read, through a single command
+  whose filter is fixed in its permissions) and the branch. It writes the "Design vs implementation"
+  and "Invariants" sections of the PR with the numbers of the design: each deviation judged justified
+  or not, each invariant ✅ held, ⚠️ deviation, ❌ not held or ✋ manual. Its verdict `Verdict: bloqué`
+  stops the task as blocked. Same model as `reviewer`.
 - `frontend-design` skill (`.opencode/skills/frontend-design/`): visual design guidance, load it before
   building or reshaping UI in `web/`. Its "client" and "brief" are the issue: confirm or record design
   choices there, not in the conversation. diffview is a local review tool, not a landing page: apply its
