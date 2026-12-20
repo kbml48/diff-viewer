@@ -6,6 +6,11 @@
 //   recognised by its beginning (`## Palier 1 : système`), none empty nor just `Aucune`. Every invariant
 //   cites its test, and that test (the first text between backticks after `test :`) appears in
 //   `## Palier 3` as a whole name, unless it is `test : manuel (<proof>)`.
+//   Each top-level (not indented) list item of `## Ce qui change` (a scenario) and of `## Palier 3`
+//   (an element), its indented sub-items included, starts with its number, bold or not: `S<n>` and
+//   `P3-<n>`, unique, gaps allowed; a section without such an item is refused. Each scenario names its
+//   proof, `→ INV-<n>` (or `->`, bold or not, several separated by commas), and each invariant named
+//   exists in `## Invariants`.
 // - The former format, still accepted for the issues validated before it: `## Fichiers`, `## Invariants`
 //   and `## Zones critiques`, by their exact title; `Aucune` is only accepted for `## Zones critiques`.
 // A body with at least one complete format passes, whatever else it holds.
@@ -17,9 +22,9 @@
 // A complete design: exit code 0 and the single line `design: complete`. Callers require that line,
 // not only the exit code: `node -e ""` (the script could not be read) also exits with 0.
 // An incomplete design: exit code 1 and one line per problem of the new format only (nobody is sent
-// back to the former one), naming the section, the line number within it or the invariant number,
-// never the text of the issue (it is data, written by someone else). Any other failure: exit code 2
-// and `error: <cause>`. A section is empty when only HTML comments or empty list items remain.
+// back to the former one), naming the section, the line number within it or the `S<n>`, `P3-<n>` or
+// `INV-<n>` number, never the text of the issue (it is data, written by someone else). Any other
+// failure: exit code 2 and `error: <cause>`. A section is empty when only HTML comments or empty list items remain.
 'use strict';
 const fs = require('node:fs');
 
@@ -76,6 +81,59 @@ const exactSection = (title) => sections.get(title);
 const sectionStartingWith = (title) => [...sections]
   .find(([name]) => name.startsWith(title) && !/^[\p{L}\p{N}]/u.test(name.slice(title.length)))?.[1];
 
+// A top-level list item (not indented), its text after the marker and the optional checkbox.
+const TOP_ITEM = /^(?:[-*+]|\d+[.)])(?:[ \t]+\[[ xX]?\])?[ \t]+(\S.*)$/;
+// The proofs of a scenario: `→ INV-1`, `→ **INV-1**` or `-> INV-1, INV-2`.
+const PROOF = /(?:→|->)\s*(?:\*\*|__)?INV-\d+(?:(?:\*\*|__)?\s*,\s*(?:\*\*|__)?INV-\d+)*/g;
+
+// The top-level items of a section, each with its indented lines, numbered within the section; a
+// paragraph that is not indented ends the item before it.
+const itemsOf = (lines) => {
+  const items = [];
+  let open = null;
+  let fence = null;
+  lines.forEach((line, index) => {
+    // As for headings, a list item inside a fenced code block is text of the item before it.
+    const fenceMark = /^ {0,3}(`{3,}|~{3,})/.exec(line);
+    const inFence = fence !== null || fenceMark !== null;
+    if (fenceMark && (fence === null || fenceMark[1].startsWith(fence))) {
+      fence = fence === null ? fenceMark[1] : null;
+    }
+    const item = inFence ? null : TOP_ITEM.exec(line);
+    if (item) {
+      open = { first: item[1], text: item[1], number: index + 1 };
+      items.push(open);
+    } else if (!inFence && /^\S/.test(line)) {
+      open = null;
+    } else if (open) {
+      open.text += `\n${line}`;
+    }
+  });
+  return items;
+};
+
+const problems = [];
+
+// Checks the `<prefix><n>` number of each item, unique within the section (gaps allowed): adds a
+// problem for each item without it or with a number already seen, and returns the numbered items with
+// their number. A section with content but no top-level item (prose, or only indented items) names
+// its first line.
+const numbered = (items, title, prefix, content) => {
+  if (items.length === 0) problems.push(`## ${title}, line ${content[0].number}: not numbered ${prefix}<n>`);
+  const head = new RegExp(String.raw`^(?:\*\*|__)?${prefix}(\d+)(?:\*\*|__)?(?![\w-])`);
+  const seen = new Set();
+  return items.flatMap((item) => {
+    const id = head.exec(item.first)?.[1];
+    if (id === undefined) {
+      problems.push(`## ${title}, line ${item.number}: not numbered ${prefix}<n>`);
+      return [];
+    }
+    if (seen.has(id)) problems.push(`${prefix}${id}: duplicate`);
+    seen.add(id);
+    return [{ ...item, id }];
+  });
+};
+
 // The lines of a section that are not empty, numbered within the section.
 const contentOf = (lines) => lines.map((line, index) => ({ line: line.trim(), number: index + 1 }))
   .filter(({ line }) => !EMPTY_LINE.test(line));
@@ -90,8 +148,10 @@ const formerComplete = FORMER_SECTIONS.every((title) => {
   return title !== 'Invariants' || content.every(({ line }) => INVARIANT.test(line));
 });
 
-const problems = [];
 const palier3 = (sectionStartingWith('Palier 3') ?? []).join('\n');
+// The invariants a scenario may name: every `INV-<n>` that starts a line of `## Invariants`.
+const invariants = new Set((sectionStartingWith('Invariants') ?? [])
+  .map((line) => new RegExp(String.raw`^${ITEM}(INV-\d+)`).exec(line.trim())?.[1]).filter(Boolean));
 for (const title of NEW_SECTIONS) {
   const lines = sectionStartingWith(title);
   if (!lines) {
@@ -103,6 +163,16 @@ for (const title of NEW_SECTIONS) {
     problems.push(`empty section: ## ${title}`);
   } else if (content.length === 1 && NONE_NEW.test(content[0].line)) {
     problems.push(`## ${title}: \`Aucune\` is not accepted`);
+  } else if (title === 'Ce qui change') {
+    for (const { id, text } of numbered(itemsOf(lines), title, 'S', content)) {
+      const named = (text.match(PROOF) ?? []).flatMap((proof) => proof.match(/INV-\d+/g));
+      if (named.length === 0) problems.push(`S${id}: no INV-<n> named`);
+      for (const invariant of new Set(named)) {
+        if (!invariants.has(invariant)) problems.push(`S${id}: ${invariant} not in ## Invariants`);
+      }
+    }
+  } else if (title === 'Palier 3') {
+    numbered(itemsOf(lines), title, 'P3-', content);
   } else if (title === 'Invariants') {
     for (const { line, number } of content) {
       if (!INVARIANT.test(line)) {
