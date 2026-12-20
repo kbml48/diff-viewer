@@ -17,6 +17,9 @@ permissions:
   - { action: shell, resource: "git show *", effect: allow }
   # The issue body is the design validated by the human.
   - { action: shell, resource: "gh issue view * --json title,body", effect: allow }
+  # Only the issue number may vary: no second word (`-R <repo>`, `--template`) nor another repository's URL.
+  - { action: shell, resource: "gh issue view * * --json *", effect: deny }
+  - { action: shell, resource: "gh issue view */* --json *", effect: deny }
   # On a public repository anyone can write a comment: no comment is read, except the "Écart au design"
   # comments of collaborators, through the script whose fixed filter keeps only them. opencode checks
   # each command of a chain on its own; only an issue number may follow the script (it rejects anything
@@ -46,7 +49,9 @@ outsider. You cannot modify any file. The working tree is clean and at `HEAD`. W
    - Former format (no `## Palier 3`): no scenarios; the elements are the files of `## Fichiers`, the
      critical components the items of `## Zones critiques`, the invariants those of `## Invariants`.
 2. Read the reasons of the deviations, and nothing else of the comments: `scripts/deviation-comments <n>`,
-   typed exactly so (no `./`, no other path: any other form is denied).
+   typed exactly so (no `./`, no other path: any other form is denied). If the branch changes that
+   script (`git diff --stat <base>...HEAD`), do not run it: its filter may no longer hold, so report the
+   change as a deviation *not justified* and judge every other deviation without comments.
    Each one cites an element (`S<n>`, `P3-<n>`, `INV-<n>` or a file) and gives `Design :`,
    `Réalisé :`, `Raison :`; one marked `Annulé` is void.
 3. Read the branch: `git log <base>..HEAD`, `git diff --stat <base>...HEAD`, `git diff <base>...HEAD`.
