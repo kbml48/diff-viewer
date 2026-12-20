@@ -4,8 +4,8 @@
 // - The format of .github/ISSUE_TEMPLATE/step.md: `## Aujourd'hui`, `## Ce qui change`, `## Décisions`,
 //   `## Palier 1`, `## Palier 2`, `## Palier 3`, `## Invariants` and `## Taille estimée`, each title
 //   recognised by its beginning (`## Palier 1 : système`), none empty nor just `Aucune`. Every invariant
-//   cites its test, and that test (the first text between backticks after `test :`, or else its first
-//   word) appears in `## Palier 3`, unless it is `test : manuel (<proof>)`.
+//   cites its test, and that test (the first text between backticks after `test :`) appears in
+//   `## Palier 3` as a whole name, unless it is `test : manuel (<proof>)`.
 // - The former format, still accepted for the issues validated before it: `## Fichiers`, `## Invariants`
 //   and `## Zones critiques`, by their exact title; `Aucune` is only accepted for `## Zones critiques`.
 // A body with at least one complete format passes, whatever else it holds.
@@ -40,8 +40,10 @@ const INVARIANT = new RegExp(String.raw`^${ITEM}INV-\d+\s*:\s*\S.*\s(?:—|–|-
 const EMPTY_LINE = new RegExp(`^${ITEM}$`);
 const NONE = new RegExp(String.raw`^${ITEM}aucune\.?$`, 'i');
 // What follows the first `— test :` of an invariant; a manual one is `test : manuel (<proof>)`.
-const TEST = /\s(?:—|–|-)\s*test\s*:\s*(.*)$/;
-const MANUAL = /^manuel\b/i;
+const TEST = /\s(?:—|–|-)\s*test\s*:\s*([\s\S]*)$/;
+const MANUAL = /^manuel\s*\(\s*\S/i;
+// The new format has no section where « aucun » or « aucune » makes sense.
+const NONE_NEW = new RegExp(String.raw`^${ITEM}aucune?\.?$`, 'i');
 
 // HTML comments are removed but their line breaks kept, so that line numbers stay those of the issue.
 const body = fs.readFileSync(0, 'utf8').replace(/\r\n?/g, '\n')
@@ -76,9 +78,6 @@ const sectionStartingWith = (title) => [...sections].find(([name]) => name.start
 const contentOf = (lines) => lines.map((line, index) => ({ line: line.trim(), number: index + 1 }))
   .filter(({ line }) => !EMPTY_LINE.test(line));
 
-const malformedInvariant = (number) =>
-  `## Invariants, line ${number}: not \`INV-<n> : <statement> — test : <test name>\` on one line`;
-
 // Former format: only whether it is complete, its problems are never shown.
 const formerComplete = FORMER_SECTIONS.every((title) => {
   const lines = exactSection(title);
@@ -100,18 +99,22 @@ for (const title of NEW_SECTIONS) {
   const content = contentOf(lines);
   if (content.length === 0) {
     problems.push(`empty section: ## ${title}`);
-  } else if (content.length === 1 && NONE.test(content[0].line)) {
+  } else if (content.length === 1 && NONE_NEW.test(content[0].line)) {
     problems.push(`## ${title}: \`Aucune\` is not accepted`);
   } else if (title === 'Invariants') {
     for (const { line, number } of content) {
       if (!INVARIANT.test(line)) {
-        problems.push(malformedInvariant(number));
+        problems.push(`## Invariants, line ${number}: not \`INV-<n> : <statement> — test : <test name>\` on one line`);
         continue;
       }
-      const test = TEST.exec(line)[1];
+      const test = TEST.exec(line)?.[1] ?? '';
       if (MANUAL.test(test)) continue;
-      const name = /`([^`]+)`/.exec(test)?.[1] ?? test.split(/\s/)[0];
-      if (!palier3.includes(name)) problems.push(`INV-${/INV-(\d+)/.exec(line)[1]}: test not in ## Palier 3`);
+      // A whole name: `T` is not found in `ATests.Holds`, a final full stop does not count.
+      const name = /`([^`]+)`/.exec(test)?.[1];
+      const escaped = name?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      if (!name || !new RegExp(`(?<![\\w.])${escaped}(?!\\w|\\.\\w)`).test(palier3)) {
+        problems.push(`INV-${/INV-(\d+)/.exec(line)[1]}: test not in ## Palier 3`);
+      }
     }
   }
 }

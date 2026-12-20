@@ -123,23 +123,42 @@ public sealed class DesignReadyScriptTests
     [Fact]
     public void RejectsAnInvariantTestMissingFromPalier3()
     {
-        // The test is the first text between backticks after `test :`, or else its first word; a
-        // test cited elsewhere in the body, or in the statement, does not count.
+        // The test is the first text between backticks after `test :`, found as a whole name; a test
+        // cited elsewhere in the body or in the statement, without backticks, or a manual test
+        // without its proof, does not count.
         var (exitCode, output) = RunDesignReady(
             Today + Changes + Decisions + Tier1 + Tier2 + Tier3 + Invariants
             + "- INV-2 : `ATests.Holds` encore — test : `ATests.Missing` puis `ATests.Holds`\n"
-            + "- INV-3 : x — test : ATests.Plain\n- INV-4 : y — test : ATests.Holds\n"
-            + Size + "\n`ATests.Missing` ATests.Plain\n");
+            + "- INV-3 : x — test : ATests.Holds\n- INV-4 : y — test : `Tests.Holds`\n- INV-5 : z — test : manuel\n"
+            + Size + "\n`ATests.Missing`\n");
 
         Assert.Equal(1, exitCode);
-        Assert.Equal("INV-2: test not in ## Palier 3\nINV-3: test not in ## Palier 3\n", output);
+        Assert.Equal(
+            "INV-2: test not in ## Palier 3\nINV-3: test not in ## Palier 3\nINV-4: test not in ## Palier 3\n"
+            + "INV-5: test not in ## Palier 3\n",
+            output);
+    }
+
+    [Theory]
+    [InlineData("## Fichiers\n\n<!-- vide -->\n" + Invariants + CriticalZones)]
+    [InlineData(Files + "## Invariants\n\nAucune.\n" + CriticalZones)]
+    [InlineData(Files + "## Invariants\n\n- INV-1 : sans test\n" + CriticalZones)]
+    public void RejectsAnIncompleteFormerDesign(string body)
+    {
+        // Each rule of the former format still holds; its problems are not listed, the new format's are.
+        var (exitCode, output) = RunDesignReady(body);
+
+        Assert.Equal(1, exitCode);
+        Assert.StartsWith("missing section: ## Aujourd'hui\n", output, StringComparison.Ordinal);
     }
 
     [Fact]
     public void AcceptsAManualInvariant()
     {
-        var body = Today + Changes + Decisions + Tier1 + Tier2 + Tier3 + Invariants
-            + "- INV-2 : le modèle — test : manuel (`step.md` cité dans la PR)\n" + Size;
+        // A test may also end a sentence of Palier 3.
+        var body = Today + Changes + Decisions + Tier1 + Tier2 + Tier3 + "- **P3-2** vérifie ATests.Ends.\n" + Invariants
+            + "- INV-2 : le modèle — test : manuel (`step.md` cité dans la PR)\n"
+            + "- INV-3 : une fin de phrase — test : `ATests.Ends`\n" + Size;
 
         Assert.Equal((0, "design: complete\n"), RunDesignReady(body));
     }
@@ -152,7 +171,7 @@ public sealed class DesignReadyScriptTests
         // `Aucune` is refused in the former ## Fichiers and in any section of the new format.
         var (exitCode, output) = RunDesignReady(
             "## Fichiers\n\nAucune\n" + CriticalZones + Today + Changes + "## Décisions\n\nAucune.\n"
-            + Tier1 + Tier2 + Tier3 + "## Invariants\n\n- aucune\n" + Size);
+            + Tier1 + Tier2 + Tier3 + "## Invariants\n\n- Aucun\n" + Size);
 
         Assert.Equal(1, exitCode);
         Assert.Equal(

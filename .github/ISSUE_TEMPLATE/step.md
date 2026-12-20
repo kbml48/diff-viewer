@@ -57,7 +57,7 @@ label `spec: prêt` (AGENTS.md). Chaque fait à un seul endroit ; ailleurs, renv
 
 ## Invariants
 
-<!-- Une ligne par invariant : `INV-<n> : <énoncé> — test : `<test cité au palier 3>`` ou `— test : manuel (<preuve>)`. -->
+<!-- Une ligne par invariant : INV-<n> : <énoncé> — test : `<test cité au palier 3>`, ou « — test : manuel (<preuve>) ». -->
 
 ## Taille estimée
 
