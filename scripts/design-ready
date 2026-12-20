@@ -41,7 +41,7 @@ const EMPTY_LINE = new RegExp(`^${ITEM}$`);
 const NONE = new RegExp(String.raw`^${ITEM}aucune\.?$`, 'i');
 // What follows the first `— test :` of an invariant; a manual one is `test : manuel (<proof>)`.
 const TEST = /\s(?:—|–|-)\s*test\s*:\s*([\s\S]*)$/;
-const MANUAL = /^manuel\s*\(\s*\S/i;
+const MANUAL = /^manuel\s*\(\s*[^\s)]/i;
 // The new format has no section where « aucun » or « aucune » makes sense.
 const NONE_NEW = new RegExp(String.raw`^${ITEM}aucune?\.?$`, 'i');
 
@@ -72,7 +72,9 @@ for (const line of body.split('\n')) {
 
 // The first section whose title is `title` (former format) or starts with it (new format).
 const exactSection = (title) => sections.get(title);
-const sectionStartingWith = (title) => [...sections].find(([name]) => name.startsWith(title))?.[1];
+// The title must end on a word boundary: `## Palier 10` is not `## Palier 1`.
+const sectionStartingWith = (title) => [...sections]
+  .find(([name]) => name.startsWith(title) && !/^[\p{L}\p{N}]/u.test(name.slice(title.length)))?.[1];
 
 // The lines of a section that are not empty, numbered within the section.
 const contentOf = (lines) => lines.map((line, index) => ({ line: line.trim(), number: index + 1 }))

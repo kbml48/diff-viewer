@@ -43,10 +43,11 @@ public sealed class DesignReadyScriptTests
     public void AcceptsACompleteNewDesign()
     {
         // As GitHub stores it: CRLF line endings, template comments left. Titles are recognised by
-        // their beginning, the apostrophe may be typographic, and the tests are cited in Palier 3.
+        // their beginning, the apostrophe may be typographic, and the tests are cited in Palier 3; a
+        // Unicode line separator in an invariant is text.
         var body = ("## Aujourd\u2019hui (en bref)\n\n<!-- Une aide. -->\n- x\n" + Changes + Decisions
             + "## Palier 1\n\nUn seul bloc change.\n" + Tier2 + Tier3 + "- **P3-2** `ATests.AlsoHolds`.\n"
-            + Invariants + "1. INV-2 : un autre \u2013 test\u00a0: `ATests.AlsoHolds` (à créer)\n"
+            + Invariants + "1. INV-2 : un autre \u2013 test\u00a0: `ATests.AlsoHolds` (à créer)\u2028suite\n"
             + "## Taille estimée (lockfiles exclus)\n\n~50.\n")
             .Replace("\n", "\r\n", StringComparison.Ordinal);
 
@@ -83,9 +84,10 @@ public sealed class DesignReadyScriptTests
         Assert.Equal(1, exitCode);
         Assert.Equal("missing section: ## Aujourd'hui\n", output);
 
+        // `## Palier 20` does not stand for `## Palier 2`.
         Assert.Equal(
             (1, "missing section: ## Palier 2\n"),
-            RunDesignReady(Today + Changes + Decisions + Tier1 + Tier3 + Invariants + Size));
+            RunDesignReady(Today + Changes + Decisions + Tier1 + "## Palier 20\n\n- x\n" + Tier3 + Invariants + Size));
     }
 
     [Fact]
@@ -130,12 +132,13 @@ public sealed class DesignReadyScriptTests
             Today + Changes + Decisions + Tier1 + Tier2 + Tier3 + Invariants
             + "- INV-2 : `ATests.Holds` encore — test : `ATests.Missing` puis `ATests.Holds`\n"
             + "- INV-3 : x — test : ATests.Holds\n- INV-4 : y — test : `Tests.Holds`\n- INV-5 : z — test : manuel\n"
+            + "- INV-6 : z — test : manuel ( )\n"
             + Size + "\n`ATests.Missing`\n");
 
         Assert.Equal(1, exitCode);
         Assert.Equal(
             "INV-2: test not in ## Palier 3\nINV-3: test not in ## Palier 3\nINV-4: test not in ## Palier 3\n"
-            + "INV-5: test not in ## Palier 3\n",
+            + "INV-5: test not in ## Palier 3\nINV-6: test not in ## Palier 3\n",
             output);
     }
 
