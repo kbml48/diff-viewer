@@ -32,7 +32,8 @@ Components, shared model, invariants and criticality map: `ARCHITECTURE.md` (rea
 
 ### Workflow
 
-1. Read the issue, its acceptance criteria, and the documents it references.
+1. Read the issue, its scenarios (`## Ce qui change`, or `## Critères d'acceptation` in the former format),
+   and the documents it references.
 2. Create a branch `<type>/<issue number>-<slug>` from an up-to-date `main`
    (e.g. `docs/5-agents-workflow`); `<type>` is a commit type from the contract below.
 3. Implement in small commits that follow the commit format of the contract.

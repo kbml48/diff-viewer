@@ -55,6 +55,21 @@ public sealed partial class PullRequestTemplateTests
         Assert.DoesNotContain("design-check", Read(path), StringComparison.Ordinal);
     }
 
+    // The step template dropped `## Critères d'acceptation` for the scenarios of `## Ce qui change`
+    // (D7, #204): no file of the task workflow may still cite "acceptance criteria".
+    [Theory]
+    [InlineData("AGENTS.md")]
+    [InlineData(".github", "pull_request_template.md")]
+    [InlineData(".opencode", "commands", "finish.md")]
+    [InlineData(".opencode", "commands", "task.md")]
+    [InlineData(".opencode", "commands", "design.md")]
+    [InlineData(".opencode", "commands", "next-task.md")]
+    [InlineData(".opencode", "commands", "orchestrate.md")]
+    public void NoFileCitesAcceptanceCriteria(params string[] path)
+    {
+        Assert.DoesNotContain("acceptance criteria", Read(path), StringComparison.OrdinalIgnoreCase);
+    }
+
     private static string Read(params string[] path) =>
         File.ReadAllText(Path.Combine([AppContext.BaseDirectory, .. path])).Replace("\r\n", "\n", StringComparison.Ordinal);
 
