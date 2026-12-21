@@ -56,7 +56,7 @@ public sealed partial class PullRequestTemplateTests
     }
 
     // The step template dropped `## Critères d'acceptation` for the scenarios of `## Ce qui change`
-    // (D7, #204): no file of the task workflow may send an agent to read "acceptance criteria" alone.
+    // (D7, #204): no file of the task workflow may still cite "acceptance criteria".
     [Theory]
     [InlineData("AGENTS.md")]
     [InlineData(".github", "pull_request_template.md")]

@@ -32,4 +32,5 @@ Choose the next issue to work on and prepare its branch, following the session c
    upstream): `<type>` is the commit type that fits the
    issue (`feat`, `fix`, `docs`, `build`, `ci`, `chore`…), `<slug>` 2 to 4 English words in kebab-case.
 7. Summarise the issue: goal, "Contenu", "Hors contenu", scenarios (`## Ce qui change`, or
-   `## Critères d'acceptation` in the former format). If it is unclear or too big, say so instead of guessing (and propose a comment for the issue).
+   `## Critères d'acceptation` in the former format). If it is unclear or too big,
+   say so instead of guessing (and propose a comment for the issue).
