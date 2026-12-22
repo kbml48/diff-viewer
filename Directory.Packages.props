@@ -9,6 +9,6 @@
     <PackageVersion Include="System.CommandLine" Version="3.0.1" />
     <PackageVersion Include="TngTech.ArchUnitNET" Version="0.13.5" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
-    <PackageVersion Include="YamlDotNet" Version="18.1.1" />
+    <PackageVersion Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 </Project>
